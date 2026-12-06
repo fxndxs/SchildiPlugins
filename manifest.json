@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "Release v1.1.0 for Jellyfin 12.4 (.NET 10).",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiRating/releases/download/v1.1.0/SchildiRating_1.1.0.0.zip",
+        "checksum": "8342b3b6f7cb5edcc9035f4afe5acce7",
+        "timestamp": "2026-12-06T22:12:48Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "Release v1.0.0 for Jellyfin 12.4 (.NET 10).",
         "targetAbi": "12.4.0.0",
