@@ -4,7 +4,7 @@ namespace Jellyfin.Plugin.SchildiRating.Models;
 
 /// <summary>
 /// Minimal representation of a Jellyfin user who reacted to or commented on an item.
-/// Use Jellyfin's native image endpoint (<c>/Users/{userId}/Images/Primary?tag={primaryImageTag}</c>) to display avatars.
+/// Use Jellyfin 12's native image endpoint (<c>/UserImage?userId={userId}&amp;tag={primaryImageTag}</c>) to display avatars.
 /// </summary>
 public sealed class SocialUserDto
 {

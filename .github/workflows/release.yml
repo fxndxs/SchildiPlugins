@@ -85,9 +85,9 @@ jobs:
 
           cp "Jellyfin.Plugin.SchildiRating/bin/Release/net10.0/Jellyfin.Plugin.SchildiRating.dll" "$STAGE_DIR/"
 
-          python3 - "$STAGE_DIR/meta.json" "$VERSION" "$TIMESTAMP" "$CHANGELOG" <<'PY'
+          python3 - "$STAGE_DIR/meta.json" "$VERSION" "$TIMESTAMP" "$CHANGELOG" "${{ github.repository_owner }}" <<'PY'
           import json, sys
-          path, version, timestamp, changelog = sys.argv[1:5]
+          path, version, timestamp, changelog, owner = sys.argv[1:6]
           meta = {
               "category": "General",
               "changelog": changelog,
@@ -95,7 +95,7 @@ jobs:
               "guid": "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20",
               "name": "SchildiRating",
               "overview": "Shares native Jellyfin favorites, likes, and user comments within your server.",
-              "owner": "${{ github.repository_owner }}",
+              "owner": owner,
               "targetAbi": "12.4.0.0",
               "timestamp": timestamp,
               "version": version,

@@ -1,6 +1,17 @@
-# Jellyfin.Plugin.SchildiRating (Jellyfin 12.4)
+# SchildiRating (`Jellyfin.Plugin.SchildiRating`)
 
-Ein schlankes Plugin für **Jellyfin 12.4 (.NET 10)**, das **native Jellyfin-Favoriten (Herzchen)** und **native Likes/Dislikes** zwischen den Nutzern eines Servers teilt (*„User X gefällt das auch“*) und zusätzlich **Benutzer-Kommentare** pro Item über eine saubere REST-API bereitstellt.
+Ein schlankes Plugin für **Jellyfin 12.4 (.NET 10)**, das **native Jellyfin-Favoriten (Herzchen)** und **native Likes/Dislikes** zwischen den Nutzern eines Servers teilt (*„User X gefällt das auch“*) und zusätzlich **Benutzer-Kommentare** (inkl. Spoiler-Schutz) für beliebige Medien-Items über eine offene REST-API bereitstellt.
+
+> Dieses Plugin wurde mit Unterstützung von **Gemini 4** entwickelt.
+
+---
+
+## Funktionsumfang & unterstützte Clients
+
+- **Geteilte native Reaktionen:** Zeigt pro Medium (Filme, Serien, Staffeln, Episoden, Alben, Playlists, Bücher, Hörbücher), welche anderen Benutzer auf dem Server ein Herz (Favorit) oder Daumen hoch/runter gesetzt haben.
+- **Kommentare mit Spoiler-Schutz:** Benutzer können Kommentare schreiben, eigene Kommentare bearbeiten/löschen und Spoiler markieren; Server-Administratoren können Kommentare moderieren.
+- **Privatsphäre pro Nutzer:** Jeder Nutzer kann (wenn vom Admin erlaubt) über die API individuell steuern, ob seine Favoriten, Likes oder Dislikes geteilt werden.
+- **Clients:** Nativ integriert in alle **Schildi-Clients** (iOS/iPadOS, macOS, tvOS inkl. Kaleidescape, Schildi Books & Schildi Music) sowie über die dokumentierte REST-API für beliebige weitere Jellyfin-Clients nutzbar.
 
 ---
 
@@ -14,29 +25,32 @@ Ein schlankes Plugin für **Jellyfin 12.4 (.NET 10)**, das **native Jellyfin-Fav
   - Standard-Jellyfin-Auth (`[Authorize]` + `IAuthorizationContext`).
   - Item-Zugriffsprüfung über `ILibraryManager.GetItemById<BaseItem>(itemId, currentUser)` und `InternalItemsQuery(currentUser)` — Nutzer sehen niemals Reaktionen oder Kommentare zu Items, auf die sie keinen Zugriff haben (z. B. Jugendschutz oder gesperrte Bibliotheken).
   - Admin-Moderation nutzt Jellyfins `PermissionKind.IsAdministrator`.
-  - Avatare liefern `PrimaryImageTag` aus `IUserManager.GetUserDto(...)` — Clients laden Avatare direkt über `/Users/{userId}/Images/Primary?tag={primaryImageTag}`.
+  - Avatare liefern `PrimaryImageTag` aus `IUserManager.GetUserDto(...)` — Clients laden Avatare in Jellyfin 12 direkt über `/UserImage?userId={userId}&tag={primaryImageTag}`.
 - **Keine Laufzeit-Abhängigkeiten:** Eine einzige DLL (`Jellyfin.Plugin.SchildiRating.dll`). Nur Kommentare (`comments.json`) und optionale Nutzer-Privacy-Overrides (`preferences.json`) werden atomar in Jellyfins offiziellem Plugin-Datenordner (`DataFolderPath`) gespeichert.
 
 ---
 
-## Build & Installation auf Jellyfin 12.4
+## Installation auf Jellyfin 12.4
 
-### Option A: Installation über ein eigenes GitHub-Repository *(empfohlen — inkl. Auto-Updates)*
+### Option A: Über das Jellyfin-Plugin-Repository *(empfohlen — inkl. Auto-Updates)*
 
-Das Projekt enthält bereits [manifest.json](manifest.json) und den fertigen GitHub-Actions-Workflow [.github/workflows/release.yml](.github/workflows/release.yml).
+Das Repository enthält [manifest.json](manifest.json) und den GitHub-Actions-Release-Workflow [.github/workflows/release.yml](.github/workflows/release.yml).
 
 1. **In Jellyfin eintragen:**
    - Im Jellyfin-Dashboard zu **Plugins → Repositories → `+`** gehen.
-   - Als Repository-URL eintragen:
+   - Name: `SchildiRating`
+   - Repository-URL:
      ```
      https://raw.githubusercontent.com/fxndxs/SchildiRating/main/manifest.json
      ```
-   - Im Tab **Katalog** nach **SchildiRating** suchen, installieren und Jellyfin neu starten.
+   - Im Tab **Katalog** unter **General** das Plugin **SchildiRating** installieren und Jellyfin neu starten.
 2. **Neue Versionen veröffentlichen:**
-   - Einfach einen neuen Git-Tag pushen (z. B. `git tag v1.1.0 && git push origin v1.1.0`) oder im Repo unter **Actions → Release Jellyfin Plugin → Run workflow** auslösen.
+   - Neuen Git-Tag pushen (z. B. `git tag v1.1.0 && git push origin v1.1.0`) oder im Repo unter **Actions → Release Jellyfin Plugin → Run workflow** auslösen.
    - Der Workflow baut automatisch das .NET-10-Plugin, führt alle Tests aus, erstellt das GitHub Release mit `SchildiRating_<Version>.zip` und aktualisiert `manifest.json` inkl. MD5-Prüfsumme auf `main`.
 
 ### Option B: Manuelle Installation (lokaler Build)
+
+Voraussetzung: **.NET 10 SDK**.
 
 ```bash
 chmod +x package.sh
@@ -48,6 +62,23 @@ Dadurch entstehen `dist/SchildiRating_1.0.0.0/` (DLL + `meta.json`) und `dist/Sc
 1. Den Ordner `dist/SchildiRating_1.0.0.0/` in das `plugins/`-Verzeichnis deines Jellyfin-Servers kopieren (z. B. `/config/data/plugins/SchildiRating_1.0.0.0/` bei Docker oder `/var/lib/jellyfin/plugins/SchildiRating_1.0.0.0/` unter Linux).
 2. Jellyfin-Server neu starten.
 3. Im Jellyfin-Dashboard unter **Plugins → SchildiRating** die gewünschten Standard-Einstellungen prüfen.
+
+---
+
+## Dashboard-Konfiguration
+
+Unter **Dashboard → Plugins → SchildiRating** lassen sich folgende Server-Vorgaben anpassen:
+
+| Einstellung | Standard | Beschreibung |
+|---|---|---|
+| `ShareFavoritesByDefault` | `true` | Native Jellyfin-Favoriten (Herzchen) standardmäßig teilen |
+| `ShareLikesByDefault` | `true` | Native Likes (`UserData.Likes == true`) standardmäßig teilen |
+| `ShareDislikesByDefault` | `false` | Native Dislikes (`UserData.Likes == false`) standardmäßig teilen |
+| `EnableComments` | `true` | Benutzer-Kommentare auf Medien aktivieren |
+| `AllowUserPrivacyOverrides` | `true` | Nutzern eigene Opt-in/Opt-out-Einstellungen per `/SchildiRating/Preferences` erlauben |
+| `ExcludeHiddenUsers` | `false` | Auf dem Login-Screen versteckte Konten (`IsHidden`) ausschließen *(deaktivierte Konten sind immer ausgeschlossen)* |
+| `MaxCommentLength` | `1000` | Maximale Zeichenanzahl pro Kommentar (50–10.000) |
+| `MaxBatchSize` | `100` | Maximale Anzahl Item-IDs pro Batch-Anfrage (1–200) |
 
 ---
 
@@ -73,7 +104,7 @@ Dadurch entstehen `dist/SchildiRating_1.0.0.0/` (DLL + `meta.json`) und `dist/Sc
 |---|---|---|
 | `GET` | `/SchildiRating/Info` | Plugin-Erkennung & aktive Feature-Flags |
 | `GET` | `/SchildiRating/Items/{itemId}` | Favoriten, Likes, Dislikes, kombinierte Reaktionen & Kommentare für ein Item |
-| `POST` | `/SchildiRating/Items/Batch` | Batch-Abfrage für bis zu 100 Items (nutzt nativ `GetUserDataBatch`) |
+| `POST` | `/SchildiRating/Items/Batch` | Batch-Abfrage für bis zu `MaxBatchSize` Items (nutzt nativ `GetUserDataBatch`) |
 | `GET` | `/SchildiRating/Items/Popular` | Beliebteste Items auf dem Server (nach nativen Favoriten & Likes) |
 | `GET` | `/SchildiRating/Items/{itemId}/Comments` | Kommentare eines Items abrufen |
 | `POST` | `/SchildiRating/Items/{itemId}/Comments` | Neuen Kommentar zu einem Item schreiben |
@@ -93,9 +124,24 @@ curl -H 'Authorization: MediaBrowser Token="TOKEN"' \
   https://jellyfin.example.com/SchildiRating/Info
 ```
 
-#### 2. „User X gefällt das auch“ + Kommentare für einen Film (`GET /SchildiRating/Items/{itemId}`)
+Antwort:
+```json
+{
+  "PluginName": "SchildiRating",
+  "Version": "1.0.0",
+  "ShareFavoritesByDefault": true,
+  "ShareLikesByDefault": true,
+  "ShareDislikesByDefault": false,
+  "CommentsEnabled": true,
+  "AllowUserPrivacyOverrides": true,
+  "MaxCommentLength": 1000,
+  "MaxBatchSize": 100
+}
+```
+
+#### 2. „User X gefällt das auch“ + Kommentare für ein Item (`GET /SchildiRating/Items/{itemId}`)
 Query-Parameter:
-- `includeSelf` (`bool`, Standard `false` — so erhältst du direkt nur die *anderen* Nutzer!)
+- `includeSelf` (`bool`, Standard `false` — so erhältst du direkt nur die *anderen* Nutzer)
 - `sort` (`newest` | `oldest`, Standard `newest`)
 
 ```bash
@@ -145,7 +191,7 @@ Antwort (schematisch):
 }
 ```
 
-> **Tipp für Clients:** Mit `Reactions` (dedupliziert pro Nutzer) und `Counts.PositiveUserCount` lässt sich direkt *„Lisa und Max gefällt das auch“* bzw. *„Lisa und 3 weiteren gefällt das auch“* anzeigen, ohne dass ein Nutzer doppelt gezählt wird, wenn er sowohl Herz als auch Daumen-hoch gesetzt hat.
+> **Tipp für Clients:** Mit `Reactions` (dedupliziert pro Nutzer) und `Counts.PositiveUserCount` lässt sich direkt *„Lisa und Max gefällt das auch“* bzw. *„Lisa und 3 weiteren gefällt das auch“* anzeigen, ohne dass ein Nutzer doppelt gezählt wird, wenn er sowohl Herz als auch Daumen-hoch gesetzt hat. Avatare lädst du in Jellyfin 12 unter `/UserImage?userId={UserId}&tag={PrimaryImageTag}`.
 
 #### 3. Batch-Abfrage für Poster-Listen / Home-Screen (`POST /SchildiRating/Items/Batch`)
 ```bash
@@ -158,6 +204,30 @@ curl -X POST \
     "IncludeComments": false
   }' \
   https://jellyfin.example.com/SchildiRating/Items/Batch
+```
+
+Antwort (folgt Jellyfins `Items` + `TotalRecordCount`-Schema; nicht sichtbare Items werden ausgelassen):
+```json
+{
+  "Items": [
+    {
+      "ItemId": "5f1c2e3a4b5c6d7e8f9a0b1c2d3e4f50",
+      "FavoritedBy": [],
+      "LikedBy": [],
+      "DislikedBy": [],
+      "Reactions": [],
+      "Counts": {
+        "FavoriteCount": 0,
+        "LikeCount": 0,
+        "DislikeCount": 0,
+        "PositiveUserCount": 0,
+        "CommentCount": 1
+      },
+      "Comments": null
+    }
+  ],
+  "TotalRecordCount": 1
+}
 ```
 
 #### 4. Kommentar schreiben, bearbeiten, löschen
@@ -184,17 +254,21 @@ curl -X DELETE \
 
 #### 5. Beliebte Items & Neueste Kommentare
 ```bash
-# Beliebte Filme & Serien auf dem Server
+# Beliebte Filme & Serien auf dem Server (kommagetrennt oder wiederholt als includeItemTypes)
 curl -H 'Authorization: MediaBrowser Token="TOKEN"' \
   "https://jellyfin.example.com/SchildiRating/Items/Popular?limit=20&includeItemTypes=Movie,Series"
 
-# Neueste Kommentare auf dem Server
+# Neueste Kommentare auf dem Server (inkl. ItemName, ItemType, ProductionYear, SeriesName, SeriesId)
 curl -H 'Authorization: MediaBrowser Token="TOKEN"' \
   "https://jellyfin.example.com/SchildiRating/Comments/Recent?limit=20"
 ```
 
 #### 6. Eigene Privatsphäre-Einstellungen (`GET` / `PUT /SchildiRating/Preferences`)
 ```bash
+# Abrufen
+curl -H 'Authorization: MediaBrowser Token="TOKEN"' \
+  https://jellyfin.example.com/SchildiRating/Preferences
+
 # Eigene Favoriten privat halten, Likes weiter teilen (null = Server-Standard nutzen)
 curl -X PUT \
   -H 'Authorization: MediaBrowser Token="TOKEN"' \
@@ -216,3 +290,9 @@ dotnet test SchildiRating.sln
 ## Spätere Erweiterung fürs Jellyfin Web-UI
 
 Die gesamte Geschäftslogik (`ISocialService`) und API (`/SchildiRating/...`) ist komplett entkoppelt. Für eine spätere Web-UI-Integration reicht ein kleines Client-Skript (z. B. über ein weiteres `IHasWebPages`-Asset oder das Jellyfin-File-Transformation-Plugin), das `ApiClient.fetch({ url: ApiClient.getUrl('SchildiRating/Items/' + itemId) })` aufruft.
+
+---
+
+## Entwicklung
+
+Entwickelt von [fxndxs](https://github.com/fxndxs) mit Unterstützung von **Gemini 4**.

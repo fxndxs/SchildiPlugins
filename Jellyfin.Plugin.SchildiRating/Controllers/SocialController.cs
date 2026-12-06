@@ -92,7 +92,7 @@ public sealed class SocialController : ControllerBase
     /// <param name="request">Batch request containing item IDs and options.</param>
     /// <param name="userId">Optional user ID when authenticating with a server API key.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Map of visible item IDs to their social summaries.</returns>
+    /// <returns>Social summaries for visible requested items.</returns>
     [HttpPost("Items/Batch")]
     [ProducesResponseType(typeof(BatchSocialResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
