@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <title>SchildiWatchtime</title>
+</head>
+<body>
+    <div id="SchildiWatchtimeConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="SchildiWatchtimeConfigForm">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">SchildiWatchtime</h2>
+                    </div>
+                    <p class="fieldDescription">
+                        Erfasst aktive Wiedergabezeiten direkt aus Jellyfins nativen Sitzungs-Events (<code>ISessionManager</code>) und stellt Bildschirmzeit-Berichte, Top-Titel und Verlauf unter <code>/SchildiWatchtime/...</code> bereit.
+                    </p>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnableTracking" name="EnableTracking" type="checkbox" is="emby-checkbox" />
+                            <span>Live-Wiedergabezeit erfassen</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Zeichnet aktive (nicht pausierte) Wiedergabezeiten aller Jellyfin-Clients auf.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="TrackAdditionalUsers" name="TrackAdditionalUsers" type="checkbox" is="emby-checkbox" />
+                            <span>Mitschauende Benutzer (AdditionalUsers) erfassen</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Schreibt bei gemeinsamen Sitzungen die Wiedergabezeit allen hinzugefügten Profilen gut.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="AllowUserPrivacyOverrides" name="AllowUserPrivacyOverrides" type="checkbox" is="emby-checkbox" />
+                            <span>Individuelle Privatsphäre-Einstellungen pro Nutzer erlauben</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Wenn aktiv, kann jeder Nutzer per <code>PUT /SchildiWatchtime/Preferences</code> die Erfassung für das eigene Konto pausieren.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ExcludeHiddenUsers" name="ExcludeHiddenUsers" type="checkbox" is="emby-checkbox" />
+                            <span>Versteckte Benutzer (IsHidden) ausschließen</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Deaktivierte Konten sind immer ausgeschlossen. Aktiviere diese Option nur, wenn auf dem Login-Screen versteckte Konten nicht aufgezeichnet werden sollen.
+                        </div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MinPlaybackSeconds">Mindestdauer pro Sitzung (Sekunden)</label>
+                        <input id="MinPlaybackSeconds" name="MinPlaybackSeconds" type="number" is="emby-input" min="0" max="300" />
+                        <div class="fieldDescription">Kürzere Wiedergaben (z. B. Fehlklicks) werden ignoriert. Bereich: 0–300 s (Standard: 5).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxProgressGapSeconds">Max. Intervall pro Fortschrittsmeldung (Sekunden)</label>
+                        <input id="MaxProgressGapSeconds" name="MaxProgressGapSeconds" type="number" is="emby-input" min="15" max="300" />
+                        <div class="fieldDescription">Begrenzt einzelne Zeitlücken (z. B. bei Verbindungsabbruch oder Ruhezustand). Bereich: 15–300 s (Standard: 60).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="SessionTimeoutSeconds">Timeout für inaktive Sitzungen (Sekunden)</label>
+                        <input id="SessionTimeoutSeconds" name="SessionTimeoutSeconds" type="number" is="emby-input" min="30" max="600" />
+                        <div class="fieldDescription">Schließt verwaiste Sitzungen ohne Stop-Meldung nach dieser Zeit. Bereich: 30–600 s (Standard: 120).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="SessionRetentionDays">Aufbewahrung detaillierter Sitzungen (Tage)</label>
+                        <input id="SessionRetentionDays" name="SessionRetentionDays" type="number" is="emby-input" min="0" max="3650" />
+                        <div class="fieldDescription">0 = unbegrenzt. Tagesaggregate bleiben unabhängig davon dauerhaft erhalten (Standard: 365).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxRangeDays">Maximaler Abfragezeitraum (Tage)</label>
+                        <input id="MaxRangeDays" name="MaxRangeDays" type="number" is="emby-input" min="7" max="1095" />
+                        <div class="fieldDescription">Maximal erlaubter <code>days</code>-Wert in <code>GET /SchildiWatchtime/Report</code> (Standard: 365).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="ExcludedItemTypes">Ausgeschlossene Item-Typen (kommagetrennt)</label>
+                        <input id="ExcludedItemTypes" name="ExcludedItemTypes" type="text" is="emby-input" />
+                        <div class="fieldDescription">Native Jellyfin-<code>BaseItemKind</code>-Namen, die nicht gezählt werden sollen (Standard: <code>Trailer</code>).</div>
+                    </div>
+
+                    <p class="fieldDescription">
+                        <strong>Hinweis zum historischen Import:</strong> Unter <em>Dashboard → Geplante Aufgaben → SchildiWatchtime</em> kannst du optional den Task <em>„Historische Wiedergabezeit aus Jellyfin-Daten importieren“</em> einmalig starten, um bereits gesehene Titel aus Jellyfins nativer <code>UserData</code> als Startbasis zu übernehmen.
+                    </p>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Speichern</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                var pluginId = "4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60";
+                var page = document.querySelector("#SchildiWatchtimeConfigPage");
+
+                page.addEventListener("pageshow", function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        page.querySelector("#EnableTracking").checked = config.EnableTracking !== false;
+                        page.querySelector("#TrackAdditionalUsers").checked = config.TrackAdditionalUsers !== false;
+                        page.querySelector("#AllowUserPrivacyOverrides").checked = config.AllowUserPrivacyOverrides !== false;
+                        page.querySelector("#ExcludeHiddenUsers").checked = config.ExcludeHiddenUsers === true;
+                        page.querySelector("#MinPlaybackSeconds").value = config.MinPlaybackSeconds !== undefined ? config.MinPlaybackSeconds : 5;
+                        page.querySelector("#MaxProgressGapSeconds").value = config.MaxProgressGapSeconds || 60;
+                        page.querySelector("#SessionTimeoutSeconds").value = config.SessionTimeoutSeconds || 120;
+                        page.querySelector("#SessionRetentionDays").value = config.SessionRetentionDays !== undefined ? config.SessionRetentionDays : 365;
+                        page.querySelector("#MaxRangeDays").value = config.MaxRangeDays || 365;
+                        page.querySelector("#ExcludedItemTypes").value = config.ExcludedItemTypes !== undefined ? config.ExcludedItemTypes : "Trailer";
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector("#SchildiWatchtimeConfigForm").addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.EnableTracking = page.querySelector("#EnableTracking").checked;
+                        config.TrackAdditionalUsers = page.querySelector("#TrackAdditionalUsers").checked;
+                        config.AllowUserPrivacyOverrides = page.querySelector("#AllowUserPrivacyOverrides").checked;
+                        config.ExcludeHiddenUsers = page.querySelector("#ExcludeHiddenUsers").checked;
+                        config.MinPlaybackSeconds = parseInt(page.querySelector("#MinPlaybackSeconds").value, 10);
+                        if (isNaN(config.MinPlaybackSeconds)) { config.MinPlaybackSeconds = 5; }
+                        config.MaxProgressGapSeconds = parseInt(page.querySelector("#MaxProgressGapSeconds").value, 10) || 60;
+                        config.SessionTimeoutSeconds = parseInt(page.querySelector("#SessionTimeoutSeconds").value, 10) || 120;
+                        config.SessionRetentionDays = parseInt(page.querySelector("#SessionRetentionDays").value, 10);
+                        if (isNaN(config.SessionRetentionDays)) { config.SessionRetentionDays = 365; }
+                        config.MaxRangeDays = parseInt(page.querySelector("#MaxRangeDays").value, 10) || 365;
+                        config.ExcludedItemTypes = (page.querySelector("#ExcludedItemTypes").value || "").trim();
+
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                        });
+                    });
+
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

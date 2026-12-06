@@ -1,0 +1,17 @@
+{
+  "category": "General",
+  "changelog": "Initial release v1.0.0 for Jellyfin 12.4 (.NET 10): live ISessionManager watch time tracking, /SchildiWatchtime REST API, per-user privacy preferences, maintenance task, and optional native UserData backfill.",
+  "description": "Tracks active playback watch time from native Jellyfin sessions (ISessionManager) and exposes per-user screen time reports, top items, playback history, and privacy preferences via a REST API (/SchildiWatchtime/...).",
+  "guid": "4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60",
+  "name": "SchildiWatchtime",
+  "overview": "Native per-user screen time and playback statistics for Jellyfin.",
+  "owner": "fxndxs",
+  "targetAbi": "12.4.0.0",
+  "timestamp": "2026-12-06T23:30:00Z",
+  "version": "1.0.0.0",
+  "status": "Active",
+  "autoUpdate": false,
+  "assemblies": [
+    "Jellyfin.Plugin.SchildiWatchtime.dll"
+  ]
+}

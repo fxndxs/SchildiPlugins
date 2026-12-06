@@ -11,7 +11,7 @@
         "version": "1.1.0.0",
         "changelog": "Release v1.1.0 for Jellyfin 12.4 (.NET 10).",
         "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/fxndxs/SchildiRating/releases/download/v1.1.0/SchildiRating_1.1.0.0.zip",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/v1.1.0/SchildiRating_1.1.0.0.zip",
         "checksum": "8342b3b6f7cb5edcc9035f4afe5acce7",
         "timestamp": "2026-12-06T22:12:48Z"
       },
@@ -19,10 +19,19 @@
         "version": "1.0.0.0",
         "changelog": "Release v1.0.0 for Jellyfin 12.4 (.NET 10).",
         "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/fxndxs/SchildiRating/releases/download/v1.0.0/SchildiRating_1.0.0.0.zip",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/v1.0.0/SchildiRating_1.0.0.0.zip",
         "checksum": "ffa96e400410392f610c52311d34c4c7",
         "timestamp": "2026-12-06T14:52:02Z"
       }
     ]
+  },
+  {
+    "guid": "4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60",
+    "name": "SchildiWatchtime",
+    "description": "Tracks active playback watch time from native Jellyfin sessions (ISessionManager) and exposes per-user screen time reports, top items, history, and privacy preferences via /SchildiWatchtime/....",
+    "overview": "Native per-user screen time and playback statistics for Jellyfin.",
+    "owner": "fxndxs",
+    "category": "General",
+    "versions": []
   }
 ]

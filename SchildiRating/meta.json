@@ -1,6 +1,6 @@
 {
   "category": "General",
-  "changelog": "Popular endpoint now combines native favorites/likes with server-wide streamed hours (including episode rollup for series).",,
+  "changelog": "Popular endpoint now combines native favorites/likes with server-wide streamed hours (including episode rollup for series).",
   "description": "Shares native Jellyfin favorites, likes, and user comments across users on the same server via a REST API (/SchildiRating/...).",
   "guid": "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20",
   "name": "SchildiRating",

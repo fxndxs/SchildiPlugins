@@ -3,20 +3,34 @@ name: Release Jellyfin Plugin
 on:
   push:
     tags:
-      - "v*"
+      - "schildirating-v*"
+      - "schildiwatchtime-v*"
   workflow_dispatch:
     inputs:
+      plugin:
+        description: "Plugin to release"
+        required: true
+        type: choice
+        default: "SchildiWatchtime"
+        options:
+          - SchildiRating
+          - SchildiWatchtime
+          - all
       version:
         description: "Release version (e.g. 1.0.0 or 1.0.0.0)"
         required: true
         default: "1.0.0"
       changelog:
-        description: "Release changelog"
+        description: "Release changelog (leave empty to use build.yaml)"
         required: false
-        default: "Release for Jellyfin 12.4 (.NET 10)."
+        default: ""
 
 permissions:
   contents: write
+
+concurrency:
+  group: "schildiplugins-release-manifest"
+  cancel-in-progress: false
 
 jobs:
   build-and-release:
@@ -33,165 +47,158 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Resolve version and tag
+      - name: Resolve target plugin(s) and version
         id: meta
         shell: bash
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TARGET_PLUGIN="${{ inputs.plugin }}"
             RAW_VERSION="${{ inputs.version }}"
-            TAG="v${RAW_VERSION#v}"
-            CHANGELOG="${{ inputs.changelog }}"
+            CUSTOM_CHANGELOG="${{ inputs.changelog }}"
           else
             TAG="${GITHUB_REF_NAME}"
-            RAW_VERSION="${TAG#v}"
-            CHANGELOG="Release ${TAG} for Jellyfin 12.4 (.NET 10)."
+            case "$TAG" in
+              schildirating-v*)
+                TARGET_PLUGIN="SchildiRating"
+                RAW_VERSION="${TAG#schildirating-v}"
+                ;;
+              schildiwatchtime-v*)
+                TARGET_PLUGIN="SchildiWatchtime"
+                RAW_VERSION="${TAG#schildiwatchtime-v}"
+                ;;
+              *)
+                echo "Unsupported tag format: $TAG" >&2
+                exit 1
+                ;;
+            esac
+            CUSTOM_CHANGELOG=""
           fi
 
           # Normalize to 4-part Jellyfin version (e.g. 1.0.0 -> 1.0.0.0)
-          IFS='.' read -r -a PARTS <<< "$RAW_VERSION"
+          CLEAN_VERSION="${RAW_VERSION#v}"
+          IFS='.' read -r -a PARTS <<< "$CLEAN_VERSION"
           while [[ ${#PARTS[@]} -lt 4 ]]; do
             PARTS+=(0)
           done
           VERSION="${PARTS[0]}.${PARTS[1]}.${PARTS[2]}.${PARTS[3]}"
+          SHORT_VERSION="${PARTS[0]}.${PARTS[1]}.${PARTS[2]}"
           TIMESTAMP="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          if [[ "$TARGET_PLUGIN" == "all" ]]; then
+            PLUGINS="SchildiRating SchildiWatchtime"
+          else
+            PLUGINS="$TARGET_PLUGIN"
+          fi
+
+          echo "plugins=${PLUGINS}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "short_version=${SHORT_VERSION}" >> "$GITHUB_OUTPUT"
           echo "timestamp=${TIMESTAMP}" >> "$GITHUB_OUTPUT"
-          echo "changelog=${CHANGELOG}" >> "$GITHUB_OUTPUT"
+          echo "changelog=${CUSTOM_CHANGELOG}" >> "$GITHUB_OUTPUT"
 
-      - name: Restore, test, and build Release
+      - name: Restore and test solution
         run: |
-          dotnet restore SchildiRating.sln
-          dotnet test SchildiRating.sln -c Release --no-restore
-          dotnet build Jellyfin.Plugin.SchildiRating/Jellyfin.Plugin.SchildiRating.csproj \
-            -c Release --no-restore \
-            -p:Version=${{ steps.meta.outputs.version }} \
-            -p:AssemblyVersion=${{ steps.meta.outputs.version }} \
-            -p:FileVersion=${{ steps.meta.outputs.version }}
+          dotnet restore SchildiPlugins.sln
+          dotnet test SchildiPlugins.sln -c Release --no-restore
 
-      - name: Package plugin ZIP and calculate MD5 checksum
-        id: pkg
+      - name: Build, package, and publish GitHub Release(s)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          SHORT_VERSION="${{ steps.meta.outputs.short_version }}"
+          TIMESTAMP="${{ steps.meta.outputs.timestamp }}"
+          CUSTOM_CHANGELOG="${{ steps.meta.outputs.changelog }}"
+
+          rm -rf dist
+          mkdir -p dist
+          : > dist/released_manifest_updates.tsv
+
+          for PLUGIN_NAME in ${{ steps.meta.outputs.plugins }}; do
+            PLUGIN_LOWER="$(echo "$PLUGIN_NAME" | tr '[:upper:]' '[:lower:]')"
+            TAG="${PLUGIN_LOWER}-v${SHORT_VERSION}"
+            BUILD_YAML="${PLUGIN_NAME}/build.yaml"
+            CSPROJ="${PLUGIN_NAME}/Jellyfin.Plugin.${PLUGIN_NAME}/Jellyfin.Plugin.${PLUGIN_NAME}.csproj"
+            DLL_PATH="${PLUGIN_NAME}/Jellyfin.Plugin.${PLUGIN_NAME}/bin/Release/net10.0/Jellyfin.Plugin.${PLUGIN_NAME}.dll"
+
+            CHANGELOG="$CUSTOM_CHANGELOG"
+            if [[ -z "$CHANGELOG" ]]; then
+              CHANGELOG="$(python3 scripts/update-manifest.py read-field --build-yaml "$BUILD_YAML" --field changelog)"
+            fi
+            if [[ -z "$CHANGELOG" ]]; then
+              CHANGELOG="Release ${TAG} for Jellyfin 12.4 (.NET 10)."
+            fi
+
+            echo "Building ${PLUGIN_NAME} ${VERSION}..."
+            dotnet build "$CSPROJ" \
+              -c Release --no-restore \
+              -p:Version="${VERSION}" \
+              -p:AssemblyVersion="${VERSION}" \
+              -p:FileVersion="${VERSION}"
+
+            ZIP_NAME="${PLUGIN_NAME}_${VERSION}.zip"
+            STAGE_DIR="dist/${PLUGIN_NAME}_stage"
+            ZIP_PATH="dist/${ZIP_NAME}"
+
+            rm -rf "$STAGE_DIR" "$ZIP_PATH"
+            mkdir -p "$STAGE_DIR"
+
+            cp "$DLL_PATH" "$STAGE_DIR/"
+            python3 scripts/update-manifest.py write-meta \
+              --build-yaml "$BUILD_YAML" \
+              --output "$STAGE_DIR/meta.json" \
+              --version "$VERSION" \
+              --timestamp "$TIMESTAMP" \
+              --changelog "$CHANGELOG" \
+              --owner "${{ github.repository_owner }}" \
+              --auto-update
+
+            (cd "$STAGE_DIR" && zip -q -r "../${ZIP_NAME}" .)
+            CHECKSUM="$(md5sum "$ZIP_PATH" | awk '{print $1}')"
+
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" "$ZIP_PATH" --clobber
+            else
+              gh release create "$TAG" "$ZIP_PATH" \
+                --title "${PLUGIN_NAME} v${SHORT_VERSION}" \
+                --notes "${CHANGELOG}"
+            fi
+
+            SOURCE_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${ZIP_NAME}"
+            printf '%s\t%s\t%s\t%s\n' "$PLUGIN_NAME" "$CHECKSUM" "$SOURCE_URL" "$CHANGELOG" >> dist/released_manifest_updates.tsv
+          done
+
+      - name: Update manifest.json on main branch
         shell: bash
         run: |
           VERSION="${{ steps.meta.outputs.version }}"
           TIMESTAMP="${{ steps.meta.outputs.timestamp }}"
-          CHANGELOG="${{ steps.meta.outputs.changelog }}"
-          ZIP_NAME="SchildiRating_${VERSION}.zip"
-          STAGE_DIR="dist/stage"
 
-          rm -rf dist
-          mkdir -p "$STAGE_DIR"
-
-          cp "Jellyfin.Plugin.SchildiRating/bin/Release/net10.0/Jellyfin.Plugin.SchildiRating.dll" "$STAGE_DIR/"
-
-          python3 - "$STAGE_DIR/meta.json" "$VERSION" "$TIMESTAMP" "$CHANGELOG" "${{ github.repository_owner }}" <<'PY'
-          import json, sys
-          path, version, timestamp, changelog, owner = sys.argv[1:6]
-          meta = {
-              "category": "General",
-              "changelog": changelog,
-              "description": "Shares native Jellyfin favorites, likes, and user comments across users on the same server via a REST API (/SchildiRating/...).",
-              "guid": "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20",
-              "name": "SchildiRating",
-              "overview": "Shares native Jellyfin favorites, likes, and user comments within your server.",
-              "owner": owner,
-              "targetAbi": "12.4.0.0",
-              "timestamp": timestamp,
-              "version": version,
-              "status": "Active",
-              "autoUpdate": True,
-              "assemblies": ["Jellyfin.Plugin.SchildiRating.dll"]
-          }
-          with open(path, "w", encoding="utf-8") as f:
-              json.dump(meta, f, indent=2)
-              f.write("\n")
-          PY
-
-          (cd "$STAGE_DIR" && zip -q -r "../${ZIP_NAME}" .)
-          CHECKSUM="$(md5sum "dist/${ZIP_NAME}" | awk '{print $1}')"
-
-          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
-          echo "zip_path=dist/${ZIP_NAME}" >> "$GITHUB_OUTPUT"
-          echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
-
-      - name: Create or update GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-          ZIP_PATH="${{ steps.pkg.outputs.zip_path }}"
-          CHANGELOG="${{ steps.meta.outputs.changelog }}"
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP_PATH" --clobber
-          else
-            gh release create "$TAG" "$ZIP_PATH" \
-              --title "SchildiRating ${TAG}" \
-              --notes "${CHANGELOG}"
-          fi
-
-      - name: Update manifest.json on main branch
-        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git fetch origin main
           git checkout -B main origin/main
 
-          python3 - \
-            "manifest.json" \
-            "${{ steps.meta.outputs.version }}" \
-            "${{ steps.meta.outputs.timestamp }}" \
-            "${{ steps.meta.outputs.changelog }}" \
-            "${{ steps.pkg.outputs.checksum }}" \
-            "https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/${{ steps.pkg.outputs.zip_name }}" \
-            "${{ github.repository_owner }}" <<'PY'
-          import json, os, sys
-          manifest_path, version, timestamp, changelog, checksum, source_url, owner = sys.argv[1:8]
-
-          if os.path.exists(manifest_path):
-              with open(manifest_path, "r", encoding="utf-8") as f:
-                  manifest = json.load(f)
-          else:
-              manifest = []
-
-          plugin_guid = "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20"
-          entry = next((p for p in manifest if p.get("guid") == plugin_guid), None)
-          if entry is None:
-              entry = {
-                  "guid": plugin_guid,
-                  "name": "SchildiRating",
-                  "description": "Shares native Jellyfin favorites, likes, and user comments across users on the same server via a REST API (/SchildiRating/...).",
-                  "overview": "Shares native Jellyfin favorites, likes, and user comments within your server.",
-                  "owner": owner,
-                  "category": "General",
-                  "versions": []
-              }
-              manifest.append(entry)
-          else:
-              entry["owner"] = owner
-
-          new_version = {
-              "version": version,
-              "changelog": changelog,
-              "targetAbi": "12.4.0.0",
-              "sourceUrl": source_url,
-              "checksum": checksum,
-              "timestamp": timestamp
-          }
-
-          versions = [v for v in entry.get("versions", []) if v.get("version") != version]
-          versions.insert(0, new_version)
-          entry["versions"] = versions
-
-          with open(manifest_path, "w", encoding="utf-8") as f:
-              json.dump(manifest, f, indent=2)
-              f.write("\n")
-          PY
+          RELEASED_NAMES=()
+          while IFS=$'\t' read -r PLUGIN_NAME CHECKSUM SOURCE_URL CHANGELOG; do
+            [[ -z "$PLUGIN_NAME" ]] && continue
+            python3 scripts/update-manifest.py update-manifest \
+              --manifest manifest.json \
+              --build-yaml "${PLUGIN_NAME}/build.yaml" \
+              --version "$VERSION" \
+              --timestamp "$TIMESTAMP" \
+              --changelog "$CHANGELOG" \
+              --checksum "$CHECKSUM" \
+              --source-url "$SOURCE_URL" \
+              --owner "${{ github.repository_owner }}"
+            RELEASED_NAMES+=("${PLUGIN_NAME} v${VERSION}")
+          done < dist/released_manifest_updates.tsv
 
           git add manifest.json
           if ! git diff --cached --quiet; then
-            git commit -m "Update manifest.json for v${{ steps.meta.outputs.version }}"
+            COMMIT_SUMMARY="$(IFS=', '; echo "${RELEASED_NAMES[*]}")"
+            git commit -m "Update manifest.json for ${COMMIT_SUMMARY}"
             git push origin main
           fi

@@ -1,0 +1,36 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiRating", "SchildiRating\Jellyfin.Plugin.SchildiRating\Jellyfin.Plugin.SchildiRating.csproj", "{B7E1D2F0-8A4C-4F1E-9C3A-2D5E6F7A8B90}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiRating.Tests", "SchildiRating\Jellyfin.Plugin.SchildiRating.Tests\Jellyfin.Plugin.SchildiRating.Tests.csproj", "{C8F2E3A1-9B5D-4A2F-8D4B-3E6F7A8B9C01}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiWatchtime", "SchildiWatchtime\Jellyfin.Plugin.SchildiWatchtime\Jellyfin.Plugin.SchildiWatchtime.csproj", "{D9A3F4B2-1C6E-4B30-9E5C-4F7A8B9C0D12}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiWatchtime.Tests", "SchildiWatchtime\Jellyfin.Plugin.SchildiWatchtime.Tests\Jellyfin.Plugin.SchildiWatchtime.Tests.csproj", "{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B7E1D2F0-8A4C-4F1E-9C3A-2D5E6F7A8B90}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B7E1D2F0-8A4C-4F1E-9C3A-2D5E6F7A8B90}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B7E1D2F0-8A4C-4F1E-9C3A-2D5E6F7A8B90}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B7E1D2F0-8A4C-4F1E-9C3A-2D5E6F7A8B90}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C8F2E3A1-9B5D-4A2F-8D4B-3E6F7A8B9C01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C8F2E3A1-9B5D-4A2F-8D4B-3E6F7A8B9C01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C8F2E3A1-9B5D-4A2F-8D4B-3E6F7A8B9C01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C8F2E3A1-9B5D-4A2F-8D4B-3E6F7A8B9C01}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D9A3F4B2-1C6E-4B30-9E5C-4F7A8B9C0D12}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D9A3F4B2-1C6E-4B30-9E5C-4F7A8B9C0D12}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D9A3F4B2-1C6E-4B30-9E5C-4F7A8B9C0D12}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D9A3F4B2-1C6E-4B30-9E5C-4F7A8B9C0D12}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
