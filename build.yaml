@@ -1,7 +1,7 @@
 ---
 name: "SchildiRating"
 guid: "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20"
-version: "1.0.0.0"
+version: "1.1.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Shares native Jellyfin favorites, likes, and user comments across users on the same server."
@@ -14,4 +14,5 @@ category: "General"
 artifacts:
 - "Jellyfin.Plugin.SchildiRating.dll"
 changelog: >
-  Initial release for Jellyfin 12.4 (.NET 10).
+  Popular endpoint now combines native favorites/likes with server-wide streamed hours
+  (including episode rollup for series).

@@ -116,8 +116,8 @@ public sealed class SocialController : ControllerBase
     }
 
     /// <summary>
-    /// Returns popular items across server users based on native Jellyfin favorites and likes,
-    /// filtered to items visible to the requesting user.
+    /// Returns popular items across server users based on native Jellyfin favorites, likes, and streamed watch hours
+    /// (rolled up from episodes for series), filtered to items visible to the requesting user.
     /// </summary>
     /// <param name="limit">Maximum number of items to return (1–100, default 20).</param>
     /// <param name="includeItemTypes">Optional Jellyfin item types filter, comma-separated or repeated (e.g. <c>Movie,Series</c>).</param>

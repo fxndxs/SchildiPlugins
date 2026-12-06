@@ -105,7 +105,7 @@ Unter **Dashboard → Plugins → SchildiRating** lassen sich folgende Server-Vo
 | `GET` | `/SchildiRating/Info` | Plugin-Erkennung & aktive Feature-Flags |
 | `GET` | `/SchildiRating/Items/{itemId}` | Favoriten, Likes, Dislikes, kombinierte Reaktionen & Kommentare für ein Item |
 | `POST` | `/SchildiRating/Items/Batch` | Batch-Abfrage für bis zu `MaxBatchSize` Items (nutzt nativ `GetUserDataBatch`) |
-| `GET` | `/SchildiRating/Items/Popular` | Beliebteste Items auf dem Server (nach nativen Favoriten & Likes) |
+| `GET` | `/SchildiRating/Items/Popular` | Beliebteste Items auf dem Server (kombiniert native Favoriten, Likes und gestreamte Stunden inkl. Episoden-Rollup für Serien) |
 | `GET` | `/SchildiRating/Items/{itemId}/Comments` | Kommentare eines Items abrufen |
 | `POST` | `/SchildiRating/Items/{itemId}/Comments` | Neuen Kommentar zu einem Item schreiben |
 | `PUT` | `/SchildiRating/Comments/{commentId}` | Eigenen Kommentar bearbeiten |
@@ -128,7 +128,7 @@ Antwort:
 ```json
 {
   "PluginName": "SchildiRating",
-  "Version": "1.0.0",
+  "Version": "1.1.0",
   "ShareFavoritesByDefault": true,
   "ShareLikesByDefault": true,
   "ShareDislikesByDefault": false,
@@ -254,9 +254,14 @@ curl -X DELETE \
 
 #### 5. Beliebte Items & Neueste Kommentare
 ```bash
-# Beliebte Filme & Serien auf dem Server (kommagetrennt oder wiederholt als includeItemTypes)
+# Beliebte Filme & Serien auf dem Server (kombiniert native Favoriten/Likes + gestreamte Stunden aus Jellyfins UserData/RunTimeTicks)
 curl -H 'Authorization: MediaBrowser Token="TOKEN"' \
-  "https://jellyfin.example.com/SchildiRating/Items/Popular?limit=20&includeItemTypes=Movie,Series"
+  "https://jellyfin.example.com/SchildiRating/Items/Popular?limit=20&includeItemTypes=Movie,Series&includeSelf=true"
+```
+
+Jeder Eintrag in `GET /SchildiRating/Items/Popular` enthält neben `Reactions` und `Counts` die aggregierten Wiedergabewerte `StreamedHours`, `StreamedSeconds`, `PlayCount` sowie den kombinierten `PopularityScore` (bei Serien werden die gestreamten Stunden aller Episoden automatisch auf die Serie hochgerechnet).
+
+```bash
 
 # Neueste Kommentare auf dem Server (inkl. ItemName, ItemType, ProductionYear, SeriesName, SeriesId)
 curl -H 'Authorization: MediaBrowser Token="TOKEN"' \

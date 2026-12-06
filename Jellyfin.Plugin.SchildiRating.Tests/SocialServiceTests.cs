@@ -329,6 +329,107 @@ public sealed class SocialServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetPopularItems_CombinesLikesAndNativeStreamedHours_WithEpisodeToSeriesRollup()
+    {
+        var alice = CreateUser("Alice");
+        var bob = CreateUser("Bob");
+        var carol = CreateUser("Carol");
+
+        var movieLiked = CreateMovie("Liked Short", 2022);
+        movieLiked.RunTimeTicks = TimeSpan.FromHours(1.5).Ticks;
+
+        var movieStreamedOnly = CreateMovie("Heavy Watch Movie", 2023);
+        movieStreamedOnly.RunTimeTicks = TimeSpan.FromHours(2).Ticks;
+
+        var series = new Series
+        {
+            Id = Guid.NewGuid(),
+            Name = "Epic Series",
+            ProductionYear = 2024
+        };
+        var ep1 = new Episode
+        {
+            Id = Guid.NewGuid(),
+            Name = "Ep 1",
+            SeriesId = series.Id,
+            RunTimeTicks = TimeSpan.FromHours(1).Ticks
+        };
+        var ep2 = new Episode
+        {
+            Id = Guid.NewGuid(),
+            Name = "Ep 2",
+            SeriesId = series.Id,
+            RunTimeTicks = TimeSpan.FromHours(1).Ticks
+        };
+
+        SetupUsers(alice, bob, carol);
+
+        // Bob liked movieLiked (1 user, 0h) and watched movieStreamedOnly 3 times (6h) + partially watched 30min (0.5h) -> 6.5h
+        _libraryManager.Setup(m => m.GetItemList(It.Is<InternalItemsQuery>(q => q.User == bob && q.IsLiked == true)))
+            .Returns([movieLiked]);
+        _libraryManager.Setup(m => m.GetItemList(It.Is<InternalItemsQuery>(q => q.User == bob && q.IsPlayed == true && q.IncludeItemTypes.Contains(BaseItemKind.Movie))))
+            .Returns([movieStreamedOnly]);
+        _libraryManager.Setup(m => m.GetItemList(It.Is<InternalItemsQuery>(q => q.User == bob && q.IsResumable == true && q.IncludeItemTypes.Contains(BaseItemKind.Movie))))
+            .Returns([movieStreamedOnly]);
+        _userDataManager.Setup(m => m.GetUserDataBatch(It.Is<IReadOnlyList<BaseItem>>(l => l.Any(i => i.Id == movieStreamedOnly.Id)), bob))
+            .Returns(new Dictionary<Guid, UserItemData>
+            {
+                [movieStreamedOnly.Id] = new()
+                {
+                    Key = "m2",
+                    Played = true,
+                    PlayCount = 3,
+                    PlaybackPositionTicks = TimeSpan.FromMinutes(30).Ticks
+                }
+            });
+
+        // Carol favorited Epic Series AND watched 10 plays of ep1 + 2 plays of ep2 -> 12.0 streamed hours rolled up to Series!
+        _libraryManager.Setup(m => m.GetItemList(It.Is<InternalItemsQuery>(q => q.User == carol && q.IsFavorite == true)))
+            .Returns([series]);
+        _libraryManager.Setup(m => m.GetItemList(It.Is<InternalItemsQuery>(q => q.User == carol && q.IsPlayed == true && q.IncludeItemTypes.Contains(BaseItemKind.Episode))))
+            .Returns([ep1, ep2]);
+        _userDataManager.Setup(m => m.GetUserDataBatch(It.Is<IReadOnlyList<BaseItem>>(l => l.Any(i => i.Id == ep1.Id)), carol))
+            .Returns(new Dictionary<Guid, UserItemData>
+            {
+                [ep1.Id] = new() { Key = "ep1", Played = true, PlayCount = 10 },
+                [ep2.Id] = new() { Key = "ep2", Played = true, PlayCount = 2 }
+            });
+
+        // Visible items for Alice
+        _libraryManager.Setup(m => m.GetItemList(It.Is<InternalItemsQuery>(q => q.User == alice && q.ItemIds != null && q.ItemIds.Length > 0)))
+            .Returns([movieLiked, movieStreamedOnly, series]);
+
+        var popular = await _service.GetPopularItemsAsync(
+            alice,
+            10,
+            [BaseItemKind.Movie, BaseItemKind.Series],
+            includeSelf: false,
+            CancellationToken.None);
+
+        Assert.Equal(3, popular.Count);
+
+        // #1: Epic Series (1 favorite + 12.0 streamed hours) -> highest combined score
+        Assert.Equal(series.Id, popular[0].ItemId);
+        Assert.Equal(12.0, popular[0].StreamedHours);
+        Assert.Equal(12 * 3600, popular[0].StreamedSeconds);
+        Assert.Equal(12, popular[0].PlayCount);
+        Assert.Equal(1, popular[0].Counts.FavoriteCount);
+        Assert.True(popular[0].PopularityScore > popular[1].PopularityScore);
+
+        // #2: Heavy Watch Movie (0 likes, 6.5 streamed hours -> ~8.72 score) beats Liked Short (1 like, 0h -> 4.5 score)
+        Assert.Equal(movieStreamedOnly.Id, popular[1].ItemId);
+        Assert.Equal(6.5, popular[1].StreamedHours);
+        Assert.Equal(6 * 3600 + 1800, popular[1].StreamedSeconds);
+        Assert.Equal(3, popular[1].PlayCount);
+        Assert.Equal(0, popular[1].Counts.PositiveUserCount);
+
+        // #3: Liked Short (1 like, 0h)
+        Assert.Equal(movieLiked.Id, popular[2].ItemId);
+        Assert.Equal(0.0, popular[2].StreamedHours);
+        Assert.Equal(1, popular[2].Counts.LikeCount);
+    }
+
+    [Fact]
     public async Task UpdatePreferences_IsForbidden_WhenAdminDisablesOverrides()
     {
         var alice = CreateUser("Alice");

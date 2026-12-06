@@ -523,15 +523,21 @@ public sealed class SocialService : ISocialService
         var allPreferences = await _preferencesStore.GetAllAsync(cancellationToken).ConfigureAwait(false);
         var itemTypesArray = includeItemTypes is { Count: > 0 } ? includeItemTypes.ToArray() : [];
 
+        var includeAllTypes = itemTypesArray.Length == 0;
+        var rollupSeriesFromEpisodes = includeAllTypes || itemTypesArray.Contains(BaseItemKind.Series);
+        var rollupAlbumsFromAudio = itemTypesArray.Contains(BaseItemKind.MusicAlbum);
+        var directPlayTypes = includeAllTypes
+            ? []
+            : itemTypesArray.Where(k => k != BaseItemKind.Series && k != BaseItemKind.MusicAlbum).ToArray();
+        var queryDirectPlays = includeAllTypes || directPlayTypes.Length > 0;
+        var episodesIncludedInDirect = includeAllTypes || directPlayTypes.Contains(BaseItemKind.Episode);
+        var audioIncludedInDirect = includeAllTypes || directPlayTypes.Contains(BaseItemKind.Audio);
+
         var itemTrackers = new Dictionary<Guid, PopularItemTracker>();
 
         foreach (var candidate in GetEligibleReactionUsers(allUsers, currentUser, includeSelf, config))
         {
             var effective = ResolveEffectiveFlags(candidate.Id, allPreferences, config);
-            if (!effective.ShareFavorites && !effective.ShareLikes)
-            {
-                continue;
-            }
 
             if (effective.ShareFavorites)
             {
@@ -542,15 +548,9 @@ public sealed class SocialService : ISocialService
                     IncludeItemTypes = itemTypesArray
                 };
 
-                foreach (var favItem in _libraryManager.GetItemList(favQuery))
+                foreach (var favItem in _libraryManager.GetItemList(favQuery) ?? [])
                 {
-                    if (!itemTrackers.TryGetValue(favItem.Id, out var tracker))
-                    {
-                        tracker = new PopularItemTracker(favItem.Id);
-                        itemTrackers[favItem.Id] = tracker;
-                    }
-
-                    tracker.FavoritedUserIds.Add(candidate.Id);
+                    GetOrCreateTracker(itemTrackers, favItem.Id).FavoritedUserIds.Add(candidate.Id);
                 }
             }
 
@@ -563,16 +563,43 @@ public sealed class SocialService : ISocialService
                     IncludeItemTypes = itemTypesArray
                 };
 
-                foreach (var likedItem in _libraryManager.GetItemList(likeQuery))
+                foreach (var likedItem in _libraryManager.GetItemList(likeQuery) ?? [])
                 {
-                    if (!itemTrackers.TryGetValue(likedItem.Id, out var tracker))
-                    {
-                        tracker = new PopularItemTracker(likedItem.Id);
-                        itemTrackers[likedItem.Id] = tracker;
-                    }
-
-                    tracker.LikedUserIds.Add(candidate.Id);
+                    GetOrCreateTracker(itemTrackers, likedItem.Id).LikedUserIds.Add(candidate.Id);
                 }
+            }
+
+            if (queryDirectPlays)
+            {
+                CollectStreamedWatchTime(
+                    candidate,
+                    directPlayTypes,
+                    itemTrackers,
+                    addToItemSelf: true,
+                    rollupEpisodesToSeries: rollupSeriesFromEpisodes && episodesIncludedInDirect,
+                    rollupAudioToAlbum: rollupAlbumsFromAudio && audioIncludedInDirect);
+            }
+
+            if (rollupSeriesFromEpisodes && !episodesIncludedInDirect)
+            {
+                CollectStreamedWatchTime(
+                    candidate,
+                    [BaseItemKind.Episode],
+                    itemTrackers,
+                    addToItemSelf: false,
+                    rollupEpisodesToSeries: true,
+                    rollupAudioToAlbum: false);
+            }
+
+            if (rollupAlbumsFromAudio && !audioIncludedInDirect)
+            {
+                CollectStreamedWatchTime(
+                    candidate,
+                    [BaseItemKind.Audio],
+                    itemTrackers,
+                    addToItemSelf: false,
+                    rollupEpisodesToSeries: false,
+                    rollupAudioToAlbum: true);
             }
         }
 
@@ -587,7 +614,7 @@ public sealed class SocialService : ISocialService
             ItemIds = itemTrackers.Keys.ToArray(),
             Recursive = true,
             IncludeItemTypes = itemTypesArray
-        });
+        }) ?? [];
 
         if (visibleItems.Count == 0)
         {
@@ -651,6 +678,15 @@ public sealed class SocialService : ISocialService
                 visibleCommentCount = MapVisibleComments(rawComments, currentUser, allUsers, userDtoLookup, config).Count;
             }
 
+            var streamedSeconds = tracker.StreamedTicks / TimeSpan.TicksPerSecond;
+            var streamedHours = Math.Round(tracker.StreamedTicks / (double)TimeSpan.TicksPerHour, 2);
+            var popularityScore = CalculatePopularityScore(
+                positiveUserCount: reactions.Count,
+                favoriteCount: favoritedBy.Count,
+                likeCount: likedBy.Count,
+                commentCount: visibleCommentCount,
+                streamedHours: streamedHours);
+
             popular.Add(new PopularItemDto
             {
                 ItemId = item.Id,
@@ -667,12 +703,18 @@ public sealed class SocialService : ISocialService
                     DislikeCount = 0,
                     PositiveUserCount = reactions.Count,
                     CommentCount = visibleCommentCount
-                }
+                },
+                StreamedHours = streamedHours,
+                StreamedSeconds = streamedSeconds,
+                PlayCount = tracker.PlayCount,
+                PopularityScore = popularityScore
             });
         }
 
         return popular
-            .OrderByDescending(p => p.Counts.PositiveUserCount)
+            .OrderByDescending(p => p.PopularityScore)
+            .ThenByDescending(p => p.StreamedSeconds)
+            .ThenByDescending(p => p.Counts.PositiveUserCount)
             .ThenByDescending(p => p.Counts.FavoriteCount)
             .ThenByDescending(p => p.Counts.LikeCount)
             .ThenByDescending(p => p.Counts.CommentCount)
@@ -981,6 +1023,146 @@ public sealed class SocialService : ISocialService
         public List<UserReactionDto> Reactions { get; } = [];
     }
 
+    private void CollectStreamedWatchTime(
+        User candidate,
+        BaseItemKind[] includeItemTypes,
+        Dictionary<Guid, PopularItemTracker> itemTrackers,
+        bool addToItemSelf,
+        bool rollupEpisodesToSeries,
+        bool rollupAudioToAlbum)
+    {
+        var watchedById = new Dictionary<Guid, BaseItem>();
+
+        var playedItems = _libraryManager.GetItemList(new InternalItemsQuery(candidate)
+        {
+            IsPlayed = true,
+            Recursive = true,
+            IncludeItemTypes = includeItemTypes
+        }) ?? [];
+
+        foreach (var item in playedItems)
+        {
+            watchedById[item.Id] = item;
+        }
+
+        var resumableItems = _libraryManager.GetItemList(new InternalItemsQuery(candidate)
+        {
+            IsResumable = true,
+            Recursive = true,
+            IncludeItemTypes = includeItemTypes
+        }) ?? [];
+
+        foreach (var item in resumableItems)
+        {
+            watchedById[item.Id] = item;
+        }
+
+        if (watchedById.Count == 0)
+        {
+            return;
+        }
+
+        var watchedList = watchedById.Values.ToList();
+        var batchData = _userDataManager.GetUserDataBatch(watchedList, candidate);
+
+        foreach (var item in watchedList)
+        {
+            UserItemData? userData = null;
+            if (batchData is null || !batchData.TryGetValue(item.Id, out userData))
+            {
+                userData = _userDataManager.GetUserData(candidate, item);
+            }
+
+            if (userData is null)
+            {
+                continue;
+            }
+
+            var (streamedTicks, completedPlays) = CalculateUserStreamedTicks(item, userData);
+            if (streamedTicks <= 0 && completedPlays <= 0)
+            {
+                continue;
+            }
+
+            if (addToItemSelf)
+            {
+                var tracker = GetOrCreateTracker(itemTrackers, item.Id);
+                tracker.StreamedTicks += streamedTicks;
+                tracker.PlayCount += completedPlays;
+            }
+
+            if (rollupEpisodesToSeries && item is Episode episode && episode.SeriesId != Guid.Empty)
+            {
+                var seriesTracker = GetOrCreateTracker(itemTrackers, episode.SeriesId);
+                seriesTracker.StreamedTicks += streamedTicks;
+                seriesTracker.PlayCount += completedPlays;
+            }
+
+            if (rollupAudioToAlbum && item.GetBaseItemKind() == BaseItemKind.Audio && item.ParentId != Guid.Empty)
+            {
+                var albumTracker = GetOrCreateTracker(itemTrackers, item.ParentId);
+                albumTracker.StreamedTicks += streamedTicks;
+                albumTracker.PlayCount += completedPlays;
+            }
+        }
+    }
+
+    private static (long StreamedTicks, int CompletedPlays) CalculateUserStreamedTicks(
+        BaseItem item,
+        UserItemData userData)
+    {
+        var runtimeTicks = Math.Max(0L, item.RunTimeTicks ?? 0L);
+        var completedPlays = Math.Max(0, userData.PlayCount);
+        if (completedPlays == 0 && userData.Played)
+        {
+            completedPlays = 1;
+        }
+
+        var partialTicks = Math.Max(0L, userData.PlaybackPositionTicks);
+        if (runtimeTicks > 0 && partialTicks > runtimeTicks)
+        {
+            partialTicks = runtimeTicks;
+        }
+
+        var completedTicks = runtimeTicks > 0 && completedPlays > 0
+            ? (long)completedPlays * runtimeTicks
+            : 0L;
+
+        return (completedTicks + partialTicks, completedPlays);
+    }
+
+    internal static double CalculatePopularityScore(
+        int positiveUserCount,
+        int favoriteCount,
+        int likeCount,
+        int commentCount,
+        double streamedHours)
+    {
+        var reactionScore = (positiveUserCount * 4.0)
+            + (favoriteCount * 1.5)
+            + (likeCount * 0.5)
+            + (commentCount > 0 ? 0.5 * Math.Log2(1.0 + commentCount) : 0.0);
+
+        var watchScore = streamedHours > 0
+            ? 3.0 * Math.Log2(1.0 + streamedHours)
+            : 0.0;
+
+        return Math.Round(reactionScore + watchScore, 4);
+    }
+
+    private static PopularItemTracker GetOrCreateTracker(
+        Dictionary<Guid, PopularItemTracker> trackers,
+        Guid itemId)
+    {
+        if (!trackers.TryGetValue(itemId, out var tracker))
+        {
+            tracker = new PopularItemTracker(itemId);
+            trackers[itemId] = tracker;
+        }
+
+        return tracker;
+    }
+
     private sealed class PopularItemTracker(Guid itemId)
     {
         public Guid ItemId { get; } = itemId;
@@ -988,5 +1170,9 @@ public sealed class SocialService : ISocialService
         public HashSet<Guid> FavoritedUserIds { get; } = [];
 
         public HashSet<Guid> LikedUserIds { get; } = [];
+
+        public long StreamedTicks { get; set; }
+
+        public int PlayCount { get; set; }
     }
 }

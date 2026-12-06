@@ -212,7 +212,7 @@ public sealed class BatchSocialResponseDto
 }
 
 /// <summary>
-/// Represents an item that is popular among server users based on native favorites and likes.
+/// Represents an item that is popular among server users based on native favorites, likes, and streamed watch time.
 /// </summary>
 public sealed class PopularItemDto
 {
@@ -255,6 +255,27 @@ public sealed class PopularItemDto
     /// Gets or sets aggregate counts.
     /// </summary>
     public ItemSocialCountsDto Counts { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets total streamed hours across included server users derived from native Jellyfin playback data
+    /// (<c>PlayCount</c>, <c>PlaybackPositionTicks</c>, and <c>RunTimeTicks</c>, rolled up from episodes for series).
+    /// </summary>
+    public double StreamedHours { get; set; }
+
+    /// <summary>
+    /// Gets or sets total streamed seconds across included server users.
+    /// </summary>
+    public long StreamedSeconds { get; set; }
+
+    /// <summary>
+    /// Gets or sets total completed plays across included server users (episode plays summed for series).
+    /// </summary>
+    public int PlayCount { get; set; }
+
+    /// <summary>
+    /// Gets or sets the combined popularity score blending shared favorites/likes and streamed hours.
+    /// </summary>
+    public double PopularityScore { get; set; }
 }
 
 /// <summary>
@@ -270,7 +291,7 @@ public sealed class SocialPluginInfoDto
     /// <summary>
     /// Gets or sets the plugin version string.
     /// </summary>
-    public string Version { get; set; } = "1.0.0";
+    public string Version { get; set; } = "1.1.0";
 
     /// <summary>
     /// Gets or sets a value indicating whether favorite sharing is enabled by default.
