@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20",
+    "name": "SchildiRating",
+    "description": "Shares native Jellyfin favorites, likes, and user comments across users on the same server via a REST API (/SchildiRating/...).",
+    "overview": "Shares native Jellyfin favorites, likes, and user comments within your server.",
+    "owner": "fxndxs",
+    "category": "General",
+    "versions": []
+  }
+]

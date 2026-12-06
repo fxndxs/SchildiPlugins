@@ -1,0 +1,17 @@
+---
+name: "SchildiRating"
+guid: "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20"
+version: "1.0.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Shares native Jellyfin favorites, likes, and user comments across users on the same server."
+description: >
+  Exposes a REST API (/SchildiRating/...) that shares native Jellyfin UserData favorites and likes
+  ("User X also likes this") between server users and adds per-item comments with spoiler support
+  and per-user privacy preferences.
+owner: "fxndxs"
+category: "General"
+artifacts:
+- "Jellyfin.Plugin.SchildiRating.dll"
+changelog: >
+  Initial release for Jellyfin 12.4 (.NET 10).

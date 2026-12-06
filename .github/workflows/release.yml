@@ -1,0 +1,197 @@
+name: Release Jellyfin Plugin
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.0 or 1.0.0.0)"
+        required: true
+        default: "1.0.0"
+      changelog:
+        description: "Release changelog"
+        required: false
+        default: "Release for Jellyfin 12.4 (.NET 10)."
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Resolve version and tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            RAW_VERSION="${{ inputs.version }}"
+            TAG="v${RAW_VERSION#v}"
+            CHANGELOG="${{ inputs.changelog }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            RAW_VERSION="${TAG#v}"
+            CHANGELOG="Release ${TAG} for Jellyfin 12.4 (.NET 10)."
+          fi
+
+          # Normalize to 4-part Jellyfin version (e.g. 1.0.0 -> 1.0.0.0)
+          IFS='.' read -r -a PARTS <<< "$RAW_VERSION"
+          while [[ ${#PARTS[@]} -lt 4 ]]; do
+            PARTS+=(0)
+          done
+          VERSION="${PARTS[0]}.${PARTS[1]}.${PARTS[2]}.${PARTS[3]}"
+          TIMESTAMP="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "timestamp=${TIMESTAMP}" >> "$GITHUB_OUTPUT"
+          echo "changelog=${CHANGELOG}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore, test, and build Release
+        run: |
+          dotnet restore SchildiRating.sln
+          dotnet test SchildiRating.sln -c Release --no-restore
+          dotnet build Jellyfin.Plugin.SchildiRating/Jellyfin.Plugin.SchildiRating.csproj \
+            -c Release --no-restore \
+            -p:Version=${{ steps.meta.outputs.version }} \
+            -p:AssemblyVersion=${{ steps.meta.outputs.version }} \
+            -p:FileVersion=${{ steps.meta.outputs.version }}
+
+      - name: Package plugin ZIP and calculate MD5 checksum
+        id: pkg
+        shell: bash
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          TIMESTAMP="${{ steps.meta.outputs.timestamp }}"
+          CHANGELOG="${{ steps.meta.outputs.changelog }}"
+          ZIP_NAME="SchildiRating_${VERSION}.zip"
+          STAGE_DIR="dist/stage"
+
+          rm -rf dist
+          mkdir -p "$STAGE_DIR"
+
+          cp "Jellyfin.Plugin.SchildiRating/bin/Release/net10.0/Jellyfin.Plugin.SchildiRating.dll" "$STAGE_DIR/"
+
+          python3 - "$STAGE_DIR/meta.json" "$VERSION" "$TIMESTAMP" "$CHANGELOG" <<'PY'
+          import json, sys
+          path, version, timestamp, changelog = sys.argv[1:5]
+          meta = {
+              "category": "General",
+              "changelog": changelog,
+              "description": "Shares native Jellyfin favorites, likes, and user comments across users on the same server via a REST API (/SchildiRating/...).",
+              "guid": "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20",
+              "name": "SchildiRating",
+              "overview": "Shares native Jellyfin favorites, likes, and user comments within your server.",
+              "owner": "${{ github.repository_owner }}",
+              "targetAbi": "12.4.0.0",
+              "timestamp": timestamp,
+              "version": version,
+              "status": "Active",
+              "autoUpdate": True,
+              "assemblies": ["Jellyfin.Plugin.SchildiRating.dll"]
+          }
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(meta, f, indent=2)
+              f.write("\n")
+          PY
+
+          (cd "$STAGE_DIR" && zip -q -r "../${ZIP_NAME}" .)
+          CHECKSUM="$(md5sum "dist/${ZIP_NAME}" | awk '{print $1}')"
+
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+          echo "zip_path=dist/${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+          echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          ZIP_PATH="${{ steps.pkg.outputs.zip_path }}"
+          CHANGELOG="${{ steps.meta.outputs.changelog }}"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP_PATH" --clobber
+          else
+            gh release create "$TAG" "$ZIP_PATH" \
+              --title "SchildiRating ${TAG}" \
+              --notes "${CHANGELOG}"
+          fi
+
+      - name: Update manifest.json on main branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main
+          git checkout -B main origin/main
+
+          python3 - \
+            "manifest.json" \
+            "${{ steps.meta.outputs.version }}" \
+            "${{ steps.meta.outputs.timestamp }}" \
+            "${{ steps.meta.outputs.changelog }}" \
+            "${{ steps.pkg.outputs.checksum }}" \
+            "https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/${{ steps.pkg.outputs.zip_name }}" \
+            "${{ github.repository_owner }}" <<'PY'
+          import json, os, sys
+          manifest_path, version, timestamp, changelog, checksum, source_url, owner = sys.argv[1:8]
+
+          if os.path.exists(manifest_path):
+              with open(manifest_path, "r", encoding="utf-8") as f:
+                  manifest = json.load(f)
+          else:
+              manifest = []
+
+          plugin_guid = "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20"
+          entry = next((p for p in manifest if p.get("guid") == plugin_guid), None)
+          if entry is None:
+              entry = {
+                  "guid": plugin_guid,
+                  "name": "SchildiRating",
+                  "description": "Shares native Jellyfin favorites, likes, and user comments across users on the same server via a REST API (/SchildiRating/...).",
+                  "overview": "Shares native Jellyfin favorites, likes, and user comments within your server.",
+                  "owner": owner,
+                  "category": "General",
+                  "versions": []
+              }
+              manifest.append(entry)
+          else:
+              entry["owner"] = owner
+
+          new_version = {
+              "version": version,
+              "changelog": changelog,
+              "targetAbi": "12.4.0.0",
+              "sourceUrl": source_url,
+              "checksum": checksum,
+              "timestamp": timestamp
+          }
+
+          versions = [v for v in entry.get("versions", []) if v.get("version") != version]
+          versions.insert(0, new_version)
+          entry["versions"] = versions
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\n")
+          PY
+
+          git add manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update manifest.json for v${{ steps.meta.outputs.version }}"
+            git push origin main
+          fi

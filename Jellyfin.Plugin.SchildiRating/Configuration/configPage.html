@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>SchildiRating</title>
+</head>
+<body>
+    <div id="SchildiRatingConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="SchildiRatingConfigForm">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">SchildiRating</h2>
+                    </div>
+                    <p class="fieldDescription">
+                        Teilt native Jellyfin-Favoriten (Herzchen), native Likes/Dislikes sowie Benutzer-Kommentare über die REST-API unter <code>/SchildiRating/...</code>.
+                    </p>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ShareFavoritesByDefault" name="ShareFavoritesByDefault" type="checkbox" is="emby-checkbox" />
+                            <span>Native Favoriten standardmäßig teilen</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Zeigt anderen Server-Nutzern an, wer ein Medium mit dem nativen Jellyfin-Herz markiert hat.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ShareLikesByDefault" name="ShareLikesByDefault" type="checkbox" is="emby-checkbox" />
+                            <span>Native Likes (Daumen hoch) standardmäßig teilen</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Zeigt anderen Nutzern an, wer für ein Medium ein natives Like (<code>UserData.Likes == true</code>) gesetzt hat.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ShareDislikesByDefault" name="ShareDislikesByDefault" type="checkbox" is="emby-checkbox" />
+                            <span>Native Dislikes (Daumen runter) standardmäßig teilen</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Standardmäßig deaktiviert. Wenn aktiv, werden auch negative Bewertungen (<code>UserData.Likes == false</code>) geteilt.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnableComments" name="EnableComments" type="checkbox" is="emby-checkbox" />
+                            <span>Kommentare aktivieren</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Erlaubt Benutzern, über die API Kommentare zu Filmen, Serien und Episoden zu schreiben.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="AllowUserPrivacyOverrides" name="AllowUserPrivacyOverrides" type="checkbox" is="emby-checkbox" />
+                            <span>Individuelle Privatsphäre-Einstellungen pro Nutzer erlauben</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Wenn aktiv, kann jeder Nutzer per <code>PUT /SchildiRating/Preferences</code> das Teilen seiner Favoriten/Likes selbst ein- oder ausschalten.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ExcludeHiddenUsers" name="ExcludeHiddenUsers" type="checkbox" is="emby-checkbox" />
+                            <span>Versteckte Benutzer (IsHidden) ausschließen</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Deaktivierte Benutzer werden immer ausgeschlossen. Aktiviere diese Option nur, wenn auf dem Login-Screen versteckte Konten auch nicht in geteilten Likes erscheinen sollen.
+                        </div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxCommentLength">Maximale Kommentarlänge (Zeichen)</label>
+                        <input id="MaxCommentLength" name="MaxCommentLength" type="number" is="emby-input" min="50" max="10000" />
+                        <div class="fieldDescription">Zulässiger Bereich: 50 bis 10.000 Zeichen (Standard: 1000).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxBatchSize">Maximale Batch-Größe (Items pro Anfrage)</label>
+                        <input id="MaxBatchSize" name="MaxBatchSize" type="number" is="emby-input" min="1" max="200" />
+                        <div class="fieldDescription">Maximale Anzahl Item-IDs pro <code>POST /SchildiRating/Items/Batch</code>-Anfrage (Standard: 100).</div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Speichern</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                var pluginId = "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20";
+                var page = document.querySelector("#SchildiRatingConfigPage");
+
+                page.addEventListener("pageshow", function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        page.querySelector("#ShareFavoritesByDefault").checked = config.ShareFavoritesByDefault !== false;
+                        page.querySelector("#ShareLikesByDefault").checked = config.ShareLikesByDefault !== false;
+                        page.querySelector("#ShareDislikesByDefault").checked = config.ShareDislikesByDefault === true;
+                        page.querySelector("#EnableComments").checked = config.EnableComments !== false;
+                        page.querySelector("#AllowUserPrivacyOverrides").checked = config.AllowUserPrivacyOverrides !== false;
+                        page.querySelector("#ExcludeHiddenUsers").checked = config.ExcludeHiddenUsers === true;
+                        page.querySelector("#MaxCommentLength").value = config.MaxCommentLength || 1000;
+                        page.querySelector("#MaxBatchSize").value = config.MaxBatchSize || 100;
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector("#SchildiRatingConfigForm").addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.ShareFavoritesByDefault = page.querySelector("#ShareFavoritesByDefault").checked;
+                        config.ShareLikesByDefault = page.querySelector("#ShareLikesByDefault").checked;
+                        config.ShareDislikesByDefault = page.querySelector("#ShareDislikesByDefault").checked;
+                        config.EnableComments = page.querySelector("#EnableComments").checked;
+                        config.AllowUserPrivacyOverrides = page.querySelector("#AllowUserPrivacyOverrides").checked;
+                        config.ExcludeHiddenUsers = page.querySelector("#ExcludeHiddenUsers").checked;
+                        config.MaxCommentLength = parseInt(page.querySelector("#MaxCommentLength").value, 10) || 1000;
+                        config.MaxBatchSize = parseInt(page.querySelector("#MaxBatchSize").value, 10) || 100;
+
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                        });
+                    });
+
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>
