@@ -10,6 +10,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiWatc
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiWatchtime.Tests", "SchildiWatchtime\Jellyfin.Plugin.SchildiWatchtime.Tests\Jellyfin.Plugin.SchildiWatchtime.Tests.csproj", "{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiMessage", "SchildiMessage\Jellyfin.Plugin.SchildiMessage\Jellyfin.Plugin.SchildiMessage.csproj", "{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiMessage.Tests", "SchildiMessage\Jellyfin.Plugin.SchildiMessage.Tests\Jellyfin.Plugin.SchildiMessage.Tests.csproj", "{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -32,5 +36,13 @@ Global
 		{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

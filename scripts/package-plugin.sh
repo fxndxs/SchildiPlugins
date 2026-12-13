@@ -69,12 +69,13 @@ case "$TARGET" in
     all)
         package_one "SchildiRating"
         package_one "SchildiWatchtime"
+        package_one "SchildiMessage"
         ;;
-    SchildiRating|SchildiWatchtime)
+    SchildiRating|SchildiWatchtime|SchildiMessage)
         package_one "$TARGET"
         ;;
     *)
-        echo "Usage: $0 [SchildiRating|SchildiWatchtime|all]" >&2
+        echo "Usage: $0 [SchildiRating|SchildiWatchtime|SchildiMessage|all]" >&2
         exit 1
         ;;
 esac

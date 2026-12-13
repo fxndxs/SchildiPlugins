@@ -5,16 +5,18 @@ on:
     tags:
       - "schildirating-v*"
       - "schildiwatchtime-v*"
+      - "schildimessage-v*"
   workflow_dispatch:
     inputs:
       plugin:
         description: "Plugin to release"
         required: true
         type: choice
-        default: "SchildiWatchtime"
+        default: "SchildiMessage"
         options:
           - SchildiRating
           - SchildiWatchtime
+          - SchildiMessage
           - all
       version:
         description: "Release version (e.g. 1.0.0 or 1.0.0.0)"
@@ -66,6 +68,10 @@ jobs:
                 TARGET_PLUGIN="SchildiWatchtime"
                 RAW_VERSION="${TAG#schildiwatchtime-v}"
                 ;;
+              schildimessage-v*)
+                TARGET_PLUGIN="SchildiMessage"
+                RAW_VERSION="${TAG#schildimessage-v}"
+                ;;
               *)
                 echo "Unsupported tag format: $TAG" >&2
                 exit 1
@@ -85,7 +91,7 @@ jobs:
           TIMESTAMP="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
           if [[ "$TARGET_PLUGIN" == "all" ]]; then
-            PLUGINS="SchildiRating SchildiWatchtime"
+            PLUGINS="SchildiRating SchildiWatchtime SchildiMessage"
           else
             PLUGINS="$TARGET_PLUGIN"
           fi

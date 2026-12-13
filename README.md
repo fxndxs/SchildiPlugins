@@ -24,6 +24,7 @@ Gemeinsames Plugin-Repository für alle **Schildi-Plugins** für **Jellyfin 12.4
 |---|---|---|---|
 | **SchildiRating** | `/SchildiRating/...` | Teilt native Jellyfin-Favoriten (Herzchen), Likes/Dislikes, Beliebtheit (inkl. gestreamter Stunden) und Benutzer-Kommentare mit Spoiler-Schutz innerhalb deines Servers. | [SchildiRating/README.md](SchildiRating/README.md) |
 | **SchildiWatchtime** | `/SchildiWatchtime/...` | Erfasst aktive Wiedergabezeit live über Jellyfins native `ISessionManager`-Events (inkl. Pausen-, Mitternachts-, Multi-User- & Absturz-Handling) und liefert Bildschirmzeit-Berichte, Top-Titel, Verlauf, Privatsphäre und optionalen nativen Backfill. | [SchildiWatchtime/README.md](SchildiWatchtime/README.md) |
+| **SchildiMessage** | `/SchildiMessage/...` | Sendet Medien-Empfehlungen (mit persönlichen Worten, Spoiler-Schutz & optionalem Zeitstempel) an andere Nutzer auf dem Server inkl. nativer Live-Hinweise (`ISessionManager`) und erzeugt datenschutzfreundliche Kurz-Links & QR-Code-Bridges (`/SchildiMessage/s/{code}`). | [SchildiMessage/README.md](SchildiMessage/README.md) |
 
 ---
 
@@ -31,7 +32,7 @@ Gemeinsames Plugin-Repository für alle **Schildi-Plugins** für **Jellyfin 12.4
 
 - **Maximale Nutzung nativer Jellyfin-APIs:** Authentifizierung (`IAuthorizationContext`), Benutzer & Rechte (`IUserManager`, `PermissionKind`), Bibliothek & Jugendschutz (`ILibraryManager`, `InternalItemsQuery`), `IUserDataManager`, Live-Sessions (`ISessionManager` + `IHostedService`) und geplante Aufgaben (`IScheduledTask`).
 - **Zero-Dependency:** Jedes Plugin besteht aus genau einer eigenen DLL ohne externe Datenbank- oder Laufzeit-Abhängigkeiten. Persistente Daten liegen atomar als JSON in Jellyfins offiziellem `DataFolderPath`.
-- **Unabhängige Versionierung:** Beide Plugins haben eigene stabile GUIDs, eigene `build.yaml`-Dateien und können über Git-Tags unabhängig voneinander veröffentlicht werden.
+- **Unabhängige Versionierung:** Alle Plugins haben eigene stabile GUIDs, eigene `build.yaml`-Dateien und können über Git-Tags unabhängig voneinander veröffentlicht werden.
 
 ---
 
@@ -43,9 +44,10 @@ Voraussetzung: **.NET 10 SDK**.
 # Alle Plugins bauen & testen
 dotnet test SchildiPlugins.sln
 
-# Einzelnes Plugin oder beide lokal paketieren (erzeugt dist/<Plugin>_<Version>.zip)
+# Einzelnes Plugin oder alle lokal paketieren (erzeugt dist/<Plugin>_<Version>.zip)
 ./scripts/package-plugin.sh SchildiRating
 ./scripts/package-plugin.sh SchildiWatchtime
+./scripts/package-plugin.sh SchildiMessage
 ./scripts/package-plugin.sh all
 ```
 
@@ -53,6 +55,7 @@ dotnet test SchildiPlugins.sln
 
 - **SchildiRating:** `git tag schildirating-v1.2.0 && git push origin schildirating-v1.2.0`
 - **SchildiWatchtime:** `git tag schildiwatchtime-v1.0.0 && git push origin schildiwatchtime-v1.0.0`
-- Alternativ manuell unter **GitHub → Actions → Release Jellyfin Plugin → Run workflow** (`SchildiRating`, `SchildiWatchtime` oder `all`).
+- **SchildiMessage:** `git tag schildimessage-v1.0.0 && git push origin schildimessage-v1.0.0`
+- Alternativ manuell unter **GitHub → Actions → Release Jellyfin Plugin → Run workflow** (`SchildiRating`, `SchildiWatchtime`, `SchildiMessage` oder `all`).
 
 Der Workflow führt alle Tests der Solution aus, baut das jeweilige Release-ZIP inkl. `meta.json` & MD5-Prüfsumme, legt das GitHub Release an und aktualisiert automatisch den passenden Eintrag im gemeinsamen [manifest.json](manifest.json).
