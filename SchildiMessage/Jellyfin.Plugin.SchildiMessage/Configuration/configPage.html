@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <title>SchildiMessage</title>
+</head>
+<body>
+    <div id="SchildiMessageConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="SchildiMessageConfigForm">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">SchildiMessage</h2>
+                    </div>
+                    <p class="fieldDescription">
+                        Ermöglicht direkte Medien-Empfehlungen (mit persönlichen Worten, Spoiler-Schutz &amp; optionalem Zeitstempel) zwischen Nutzern dieses Jellyfin-Servers sowie datenschutzfreundliche Kurz-Links &amp; QR-Code-Bridges unter <code>/SchildiMessage/...</code>.
+                    </p>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnableDirectMessages" name="EnableDirectMessages" type="checkbox" is="emby-checkbox" />
+                            <span>Direkte Empfehlungen zwischen Nutzern aktivieren</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Nutzer können Filme, Serien, Staffeln, Folgen usw. direkt an andere Konten auf diesem Server senden.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnableShareLinks" name="EnableShareLinks" type="checkbox" is="emby-checkbox" />
+                            <span>Kurz-Links &amp; QR-Code-Bridge aktivieren</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Erzeugt kompakte Share-Links unter <code>/SchildiMessage/s/{code}</code> mit sicherer Bridge-Seite („In Schildi öffnen“ / „In Jellyfin Web öffnen“), ohne private Titel oder Nachrichten öffentlich preiszugeben.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="SendLiveSessionNotifications" name="SendLiveSessionNotifications" type="checkbox" is="emby-checkbox" />
+                            <span>Live-Hinweise an aktive Sitzungen senden</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Sendet bei neuen Empfehlungen über Jellyfins natives <code>ISessionManager.SendMessageCommand</code> einen sofortigen Hinweis an aktive Clients des Empfängers.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="AllowUserPrivacyOverrides" name="AllowUserPrivacyOverrides" type="checkbox" is="emby-checkbox" />
+                            <span>Individuelle Privatsphäre-Einstellungen pro Nutzer erlauben</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Wenn aktiv, kann jeder Nutzer per <code>PUT /SchildiMessage/Preferences</code> den Empfang von Empfehlungen oder Live-Hinweisen selbst abschalten.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ExcludeHiddenUsers" name="ExcludeHiddenUsers" type="checkbox" is="emby-checkbox" />
+                            <span>Versteckte Benutzer (IsHidden) ausschließen</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Deaktivierte Konten sind immer ausgeschlossen. Aktiviere diese Option nur, wenn auf dem Login-Screen versteckte Konten nicht als Empfänger erscheinen sollen.
+                        </div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="PublicBaseUrl">Öffentliche Server-URL (optional)</label>
+                        <input id="PublicBaseUrl" name="PublicBaseUrl" type="url" is="emby-input" placeholder="https://jellyfin.example.com" />
+                        <div class="fieldDescription">Basis-URL für Share-Links und QR-Codes, damit sie auch außerhalb des Heimnetzes funktionieren, wenn der Absender gerade per lokaler IP verbunden ist.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxMessageLength">Maximale Nachrichtenlänge (Zeichen)</label>
+                        <input id="MaxMessageLength" name="MaxMessageLength" type="number" is="emby-input" min="50" max="2000" />
+                        <div class="fieldDescription">Bereich: 50–2000 Zeichen (Standard: 500).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxRecipientsPerSend">Max. Empfänger pro Sendung</label>
+                        <input id="MaxRecipientsPerSend" name="MaxRecipientsPerSend" type="number" is="emby-input" min="1" max="50" />
+                        <div class="fieldDescription">Bereich: 1–50 Empfänger (Standard: 10).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="DefaultShareExpirationDays">Standard-Gültigkeit von Share-Links (Tage)</label>
+                        <input id="DefaultShareExpirationDays" name="DefaultShareExpirationDays" type="number" is="emby-input" min="0" max="365" />
+                        <div class="fieldDescription">0 = unbegrenzt gültig, Bereich: 0–365 Tage (Standard: 30).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxActiveSharesPerUser">Max. aktive Share-Links pro Nutzer</label>
+                        <input id="MaxActiveSharesPerUser" name="MaxActiveSharesPerUser" type="number" is="emby-input" min="1" max="500" />
+                        <div class="fieldDescription">Bereich: 1–500 aktive Links pro Nutzer (Standard: 100).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MessageRetentionDays">Aufbewahrung von Nachrichten (Tage)</label>
+                        <input id="MessageRetentionDays" name="MessageRetentionDays" type="number" is="emby-input" min="0" max="3650" />
+                        <div class="fieldDescription">0 = unbegrenzt. Ältere Nachrichten werden über die geplante Aufgabe bereinigt (Standard: 90).</div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Speichern</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                var pluginId = "9c7a3e51-2b4d-4e86-a1f9-6d2c8e4b7a30";
+                var page = document.querySelector("#SchildiMessageConfigPage");
+
+                page.addEventListener("pageshow", function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        page.querySelector("#EnableDirectMessages").checked = config.EnableDirectMessages !== false;
+                        page.querySelector("#EnableShareLinks").checked = config.EnableShareLinks !== false;
+                        page.querySelector("#SendLiveSessionNotifications").checked = config.SendLiveSessionNotifications !== false;
+                        page.querySelector("#AllowUserPrivacyOverrides").checked = config.AllowUserPrivacyOverrides !== false;
+                        page.querySelector("#ExcludeHiddenUsers").checked = config.ExcludeHiddenUsers === true;
+                        page.querySelector("#PublicBaseUrl").value = config.PublicBaseUrl || "";
+                        page.querySelector("#MaxMessageLength").value = config.MaxMessageLength || 500;
+                        page.querySelector("#MaxRecipientsPerSend").value = config.MaxRecipientsPerSend || 10;
+                        page.querySelector("#DefaultShareExpirationDays").value = config.DefaultShareExpirationDays !== undefined ? config.DefaultShareExpirationDays : 30;
+                        page.querySelector("#MaxActiveSharesPerUser").value = config.MaxActiveSharesPerUser || 100;
+                        page.querySelector("#MessageRetentionDays").value = config.MessageRetentionDays !== undefined ? config.MessageRetentionDays : 90;
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector("#SchildiMessageConfigForm").addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.EnableDirectMessages = page.querySelector("#EnableDirectMessages").checked;
+                        config.EnableShareLinks = page.querySelector("#EnableShareLinks").checked;
+                        config.SendLiveSessionNotifications = page.querySelector("#SendLiveSessionNotifications").checked;
+                        config.AllowUserPrivacyOverrides = page.querySelector("#AllowUserPrivacyOverrides").checked;
+                        config.ExcludeHiddenUsers = page.querySelector("#ExcludeHiddenUsers").checked;
+                        config.PublicBaseUrl = (page.querySelector("#PublicBaseUrl").value || "").trim();
+                        config.MaxMessageLength = parseInt(page.querySelector("#MaxMessageLength").value, 10) || 500;
+                        config.MaxRecipientsPerSend = parseInt(page.querySelector("#MaxRecipientsPerSend").value, 10) || 10;
+                        config.DefaultShareExpirationDays = parseInt(page.querySelector("#DefaultShareExpirationDays").value, 10);
+                        if (isNaN(config.DefaultShareExpirationDays)) { config.DefaultShareExpirationDays = 30; }
+                        config.MaxActiveSharesPerUser = parseInt(page.querySelector("#MaxActiveSharesPerUser").value, 10) || 100;
+                        config.MessageRetentionDays = parseInt(page.querySelector("#MessageRetentionDays").value, 10);
+                        if (isNaN(config.MessageRetentionDays)) { config.MessageRetentionDays = 90; }
+
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                        });
+                    });
+
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

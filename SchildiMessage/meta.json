@@ -1,0 +1,17 @@
+{
+  "category": "General",
+  "changelog": "Initial release v1.0.0 for Jellyfin 12.4 (.NET 10): direct in-server media recommendations with optional notes/spoilers/timestamps, native ISessionManager live notifications, privacy-preserving short share links and HTML bridge (/SchildiMessage/s/{code}), per-user privacy preferences, and scheduled cleanup task.",
+  "description": "Lets users on the same Jellyfin server recommend movies, series, seasons, episodes, and other media with optional notes and timestamps, push live session notifications via ISessionManager, and generate privacy-preserving short share links and QR code bridges (/SchildiMessage/...).",
+  "guid": "9c7a3e51-2b4d-4e86-a1f9-6d2c8e4b7a30",
+  "name": "SchildiMessage",
+  "overview": "Send media recommendations with personal notes, optional timestamps, share links, and QR code bridges across users on your Jellyfin server.",
+  "owner": "fxndxs",
+  "targetAbi": "12.4.0.0",
+  "timestamp": "2026-12-13T17:42:00Z",
+  "version": "1.0.0.0",
+  "status": "Active",
+  "autoUpdate": false,
+  "assemblies": [
+    "Jellyfin.Plugin.SchildiMessage.dll"
+  ]
+}
