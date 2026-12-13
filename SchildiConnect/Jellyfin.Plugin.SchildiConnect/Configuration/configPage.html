@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>SchildiConnect</title>
+</head>
+<body>
+    <div id="SchildiConnectConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="SchildiConnectConfigForm">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">SchildiConnect</h2>
+                    </div>
+                    <p class="fieldDescription">Unified communication &amp; interaction hub for Jellyfin: recommendations, QR links, movie-night voting, issue reports, media requests, server announcements, and release alerts.</p>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="EnableDirectMessages" /><span>Enable direct media recommendations</span></label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="EnableShareLinks" /><span>Enable short share links &amp; QR code bridges</span></label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="EnableVoting" /><span>Enable movie-night voting &amp; match finder</span></label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="EnableIssueReports" /><span>Enable playback/file issue reporting</span></label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="EnableMediaRequests" /><span>Enable lightweight media requests (disable if using Seerr)</span></label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="EnableAnnouncements" /><span>Enable server announcements</span></label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="EnableReleaseRadar" /><span>Enable bundled release radar alerts</span></label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="EnableLiveNotifications" /><span>Push native live session notifications (ISessionManager)</span></label>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="AllowUserPrivacyOverrides" /><span>Allow users to override their own privacy preferences</span></label>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="PublicBaseUrl">Public Base URL (optional, for QR/share links)</label>
+                        <input is="emby-input" type="url" id="PublicBaseUrl" placeholder="https://jellyfin.example.com" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="RadarWebhookUrl">Release Radar Webhook / ntfy URL (optional)</label>
+                        <input is="emby-input" type="url" id="RadarWebhookUrl" placeholder="https://ntfy.sh/my-jellyfin-topic" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxMessageLength">Max message length (100–2000)</label>
+                        <input is="emby-input" type="number" id="MaxMessageLength" min="100" max="2000" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxRecipientsPerSend">Max recipients per send (1–50)</label>
+                        <input is="emby-input" type="number" id="MaxRecipientsPerSend" min="1" max="50" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="DefaultShareExpirationDays">Default share link expiry in days (0 = never, max 365)</label>
+                        <input is="emby-input" type="number" id="DefaultShareExpirationDays" min="0" max="365" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="RetentionDays">Retention in days for messages/radar/votes (7–365)</label>
+                        <input is="emby-input" type="number" id="RetentionDays" min="7" max="365" />
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = "9c7a3e51-2b4d-4e86-a1f9-6d2c8e4b7a30";
+                var checks = [
+                    "EnableDirectMessages", "EnableShareLinks", "EnableVoting",
+                    "EnableIssueReports", "EnableMediaRequests", "EnableAnnouncements",
+                    "EnableReleaseRadar", "EnableLiveNotifications", "AllowUserPrivacyOverrides"
+                ];
+                var page = document.querySelector("#SchildiConnectConfigPage");
+                page.addEventListener("pageshow", function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                        checks.forEach(function (k) { page.querySelector("#" + k).checked = cfg[k] !== false; });
+                        page.querySelector("#PublicBaseUrl").value = cfg.PublicBaseUrl || "";
+                        page.querySelector("#RadarWebhookUrl").value = cfg.RadarWebhookUrl || "";
+                        page.querySelector("#MaxMessageLength").value = cfg.MaxMessageLength || 500;
+                        page.querySelector("#MaxRecipientsPerSend").value = cfg.MaxRecipientsPerSend || 10;
+                        page.querySelector("#DefaultShareExpirationDays").value = cfg.DefaultShareExpirationDays ?? 30;
+                        page.querySelector("#RetentionDays").value = cfg.RetentionDays || 90;
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+                page.querySelector("#SchildiConnectConfigForm").addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                        checks.forEach(function (k) { cfg[k] = page.querySelector("#" + k).checked; });
+                        cfg.PublicBaseUrl = page.querySelector("#PublicBaseUrl").value.trim();
+                        cfg.RadarWebhookUrl = page.querySelector("#RadarWebhookUrl").value.trim();
+                        cfg.MaxMessageLength = parseInt(page.querySelector("#MaxMessageLength").value, 10) || 500;
+                        cfg.MaxRecipientsPerSend = parseInt(page.querySelector("#MaxRecipientsPerSend").value, 10) || 10;
+                        cfg.DefaultShareExpirationDays = parseInt(page.querySelector("#DefaultShareExpirationDays").value, 10) || 0;
+                        cfg.RetentionDays = parseInt(page.querySelector("#RetentionDays").value, 10) || 90;
+                        ApiClient.updatePluginConfiguration(pluginId, cfg).then(function (r) {
+                            Dashboard.processPluginConfigurationUpdateResult(r);
+                        });
+                    });
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

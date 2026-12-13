@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- Centralized Jellyfin 12.4 (.NET 10) target properties; override for upcoming Jellyfin 13.0 / .NET 11 builds. -->
+    <SchildiTargetFramework Condition="'$(SchildiTargetFramework)' == ''">net10.0</SchildiTargetFramework>
+    <JellyfinPackageVersion Condition="'$(JellyfinPackageVersion)' == ''">12.4.0</JellyfinPackageVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>
