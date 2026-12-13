@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>SchildiLibrary</title></head>
+<body>
+    <div id="SchildiLibraryConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content"><div class="content-primary">
+            <form id="SchildiLibraryConfigForm">
+                <div class="sectionTitleContainer flex align-items-center"><h2 class="sectionTitle">SchildiLibrary</h2></div>
+                <p class="fieldDescription">Dedicated watchlists, synchronized timelines, collaborative &amp; smart lists, SchildiBooks highlights sync/export, and cross-device profile sync.</p>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="EnableWatchlist" /><span>Enable dedicated watchlists</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="AutoRemovePlayedFromWatchlist" /><span>Auto-remove items from watchlist when marked played</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="EnableLists" /><span>Enable timelines &amp; custom/collaborative lists</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="EnableSmartLists" /><span>Enable dynamic smart lists</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="EnableBookSync" /><span>Enable SchildiBooks highlights sync &amp; Markdown export</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="EnableProfileSync" /><span>Enable cross-device profile namespace sync</span></label></div>
+                <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="MaxListsPerUser">Max lists per user (5–200)</label><input is="emby-input" type="number" id="MaxListsPerUser" min="5" max="200" /></div>
+                <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="MaxEntriesPerList">Max entries per list (20–500)</label><input is="emby-input" type="number" id="MaxEntriesPerList" min="20" max="500" /></div>
+                <div><button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button></div>
+            </form>
+        </div></div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = "7e2d9c4a-5b81-4f32-9a6e-1c4f8d2b6e90";
+                var checks = ["EnableWatchlist","AutoRemovePlayedFromWatchlist","EnableLists","EnableSmartLists","EnableBookSync","EnableProfileSync"];
+                var page = document.querySelector("#SchildiLibraryConfigPage");
+                page.addEventListener("pageshow", function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                        checks.forEach(function (k) { page.querySelector("#" + k).checked = cfg[k] !== false; });
+                        page.querySelector("#MaxListsPerUser").value = cfg.MaxListsPerUser || 50;
+                        page.querySelector("#MaxEntriesPerList").value = cfg.MaxEntriesPerList || 250;
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+                page.querySelector("#SchildiLibraryConfigForm").addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                        checks.forEach(function (k) { cfg[k] = page.querySelector("#" + k).checked; });
+                        cfg.MaxListsPerUser = parseInt(page.querySelector("#MaxListsPerUser").value, 10) || 50;
+                        cfg.MaxEntriesPerList = parseInt(page.querySelector("#MaxEntriesPerList").value, 10) || 250;
+                        ApiClient.updatePluginConfiguration(pluginId, cfg).then(function (r) { Dashboard.processPluginConfigurationUpdateResult(r); });
+                    });
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>
