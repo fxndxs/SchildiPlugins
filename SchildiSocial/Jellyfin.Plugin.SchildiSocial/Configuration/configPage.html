@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>SchildiSocial</title></head>
+<body>
+    <div id="SchildiSocialConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content"><div class="content-primary">
+            <form id="SchildiSocialConfigForm">
+                <div class="sectionTitleContainer flex align-items-center"><h2 class="sectionTitle">SchildiSocial</h2></div>
+                <p class="fieldDescription">Shared favorites, likes, server popularity, spoiler-safe comments, scene moments, post-credits hints, chapter overlays, and book-club quotes.</p>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="ShareFavoritesByDefault" /><span>Share favorites by default</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="ShareLikesByDefault" /><span>Share likes by default</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="ShareDislikesByDefault" /><span>Share dislikes by default</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="EnableComments" /><span>Enable user comments</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="EnableMoments" /><span>Enable scene moments, post-credits &amp; chapter labels</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="EnableBookQuotes" /><span>Enable shared book-club quotes</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="AllowUserPrivacyOverrides" /><span>Allow per-user privacy overrides</span></label></div>
+                <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="ExcludeHiddenUsers" /><span>Exclude hidden users</span></label></div>
+                <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="MaxCommentLength">Max comment / note length (100–2000)</label><input is="emby-input" type="number" id="MaxCommentLength" min="100" max="2000" /></div>
+                <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="MaxBatchSize">Max batch size (10–250)</label><input is="emby-input" type="number" id="MaxBatchSize" min="10" max="250" /></div>
+                <div><button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button></div>
+            </form>
+        </div></div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20";
+                var checks = ["ShareFavoritesByDefault","ShareLikesByDefault","ShareDislikesByDefault","EnableComments","EnableMoments","EnableBookQuotes","AllowUserPrivacyOverrides","ExcludeHiddenUsers"];
+                var page = document.querySelector("#SchildiSocialConfigPage");
+                page.addEventListener("pageshow", function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                        checks.forEach(function (k) { page.querySelector("#" + k).checked = Boolean(cfg[k]); });
+                        page.querySelector("#MaxCommentLength").value = cfg.MaxCommentLength || 500;
+                        page.querySelector("#MaxBatchSize").value = cfg.MaxBatchSize || 100;
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+                page.querySelector("#SchildiSocialConfigForm").addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                        checks.forEach(function (k) { cfg[k] = page.querySelector("#" + k).checked; });
+                        cfg.MaxCommentLength = parseInt(page.querySelector("#MaxCommentLength").value, 10) || 500;
+                        cfg.MaxBatchSize = parseInt(page.querySelector("#MaxBatchSize").value, 10) || 100;
+                        ApiClient.updatePluginConfiguration(pluginId, cfg).then(function (r) { Dashboard.processPluginConfigurationUpdateResult(r); });
+                    });
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

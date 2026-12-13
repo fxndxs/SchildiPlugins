@@ -1,0 +1,20 @@
+---
+name: "SchildiSocial"
+guid: "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20"
+version: "2.0.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Shared favorites, likes, server popularity, spoiler-safe comments, scene moments, post-credits alerts, chapter labels, and book-club quotes."
+description: >
+  Community social layer for Jellyfin servers: shares native favorites and likes/dislikes,
+  calculates server popularity with streamed hours, hosts spoiler-protected item comments,
+  personal and shared scene moments (Kaleidescape, home-theater demos, post-credits warnings),
+  chapter name overlays, and book-club quotes (/SchildiSocial/...).
+owner: "fxndxs"
+category: "General"
+artifacts:
+- "Jellyfin.Plugin.SchildiSocial.dll"
+changelog: >
+  Release v2.0.0 (renamed from SchildiRating): modular SchildiSocial architecture adding scene moments
+  (favorite scenes, home-theater demo reel, post-credits hints), chapter name overlays, and SchildiBooks
+  book-club quotes alongside shared favorites, likes, popularity, and spoiler-safe comments.
