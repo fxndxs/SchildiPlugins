@@ -1,0 +1,217 @@
+using System.Globalization;
+using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Plugin.SchildiStats.Models;
+using Jellyfin.Plugin.SchildiStats.Storage;
+using MediaBrowser.Controller.Library;
+
+namespace Jellyfin.Plugin.SchildiStats.Services;
+
+/// <summary>Generates yearly/monthly Schildi Wrapped summaries and opt-in server leaderboards.</summary>
+public interface IWrappedService
+{
+    /// <summary>Builds a yearly or monthly Wrapped recap for the caller (or target user for admins).</summary>
+    Task<StatsOperationResult<WrappedReportDto>> GetWrappedAsync(User caller, Guid? targetUserId, int? year, int? month, CancellationToken ct);
+
+    /// <summary>Builds the opt-in server leaderboard over the requested number of days.</summary>
+    Task<StatsOperationResult<IReadOnlyList<LeaderboardEntryDto>>> GetLeaderboardAsync(User caller, int days, CancellationToken ct);
+}
+
+/// <summary>Implementation of <see cref="IWrappedService"/>.</summary>
+public sealed class WrappedService : IWrappedService
+{
+    private readonly IUserManager _userManager;
+    private readonly IStatsStore _store;
+    private readonly IStatsConfigurationProvider _config;
+    private readonly TimeProvider _time;
+
+    /// <summary>Initializes a new instance of <see cref="WrappedService"/>.</summary>
+    public WrappedService(IUserManager userManager, IStatsStore store, IStatsConfigurationProvider config)
+        : this(userManager, store, config, TimeProvider.System)
+    {
+    }
+
+    internal WrappedService(IUserManager userManager, IStatsStore store, IStatsConfigurationProvider config, TimeProvider time)
+    {
+        _userManager = userManager;
+        _store = store;
+        _config = config;
+        _time = time;
+    }
+
+    /// <inheritdoc />
+    public async Task<StatsOperationResult<WrappedReportDto>> GetWrappedAsync(User caller, Guid? targetUserId, int? year, int? month, CancellationToken ct)
+    {
+        if (!_config.Current.EnableWrapped)
+            return StatsOperationResult<WrappedReportDto>.Forbidden("Wrapped recaps are disabled.");
+
+        var target = caller;
+        if (targetUserId.HasValue && targetUserId.Value != Guid.Empty && targetUserId.Value != caller.Id)
+        {
+            if (!StatsCategoryHelper.IsAdmin(caller))
+                return StatsOperationResult<WrappedReportDto>.Forbidden("Only administrators can view other users' Wrapped.");
+            target = _userManager.GetUserById(targetUserId.Value);
+            if (target is null) return StatsOperationResult<WrappedReportDto>.NotFound("Target user not found.");
+        }
+
+        var now = _time.GetUtcNow();
+        var resolvedYear = Math.Clamp(year ?? now.Year, 2000, now.Year + 1);
+        DateOnly fromDay;
+        DateOnly toDay;
+        if (month.HasValue)
+        {
+            var m = Math.Clamp(month.Value, 1, 12);
+            fromDay = new DateOnly(resolvedYear, m, 1);
+            toDay = new DateOnly(resolvedYear, m, DateTime.DaysInMonth(resolvedYear, m));
+        }
+        else
+        {
+            fromDay = new DateOnly(resolvedYear, 1, 1);
+            toDay = new DateOnly(resolvedYear, 12, 31);
+        }
+
+        var fromUtc = new DateTimeOffset(fromDay.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var toUtc = new DateTimeOffset(toDay.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+        var sessions = await _store.GetSessionsAsync(target.Id, fromUtc, toUtc, ct).ConfigureAwait(false);
+        var buckets = await _store.GetDailyBucketsAsync(target.Id, fromDay, toDay, ct).ConfigureAwait(false);
+
+        var breakdown = new StatsBreakdownDto();
+        var dayTotals = new Dictionary<DateOnly, long>();
+        foreach (var b in buckets)
+        {
+            if (!DateOnly.TryParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) continue;
+            StatsCategoryHelper.AddToBreakdown(breakdown, b.ItemType, b.TotalSeconds);
+            dayTotals[d] = dayTotals.GetValueOrDefault(d) + b.TotalSeconds;
+        }
+
+        var totalSeconds = dayTotals.Values.Sum();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var (currentStreak, longestStreak) = StatsCategoryHelper.ComputeStreaks(dayTotals.Where(k => k.Value > 0).Select(k => k.Key), today);
+
+        var bingeDay = dayTotals.OrderByDescending(k => k.Value).FirstOrDefault();
+
+        // Peak viewing hour & chronotype
+        var hourTotals = new long[24];
+        var genreTotals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (var s in sessions)
+        {
+            hourTotals[s.StartedAtUtc.Hour] += s.ActiveSeconds;
+            foreach (var g in s.Genres)
+            {
+                if (!string.IsNullOrWhiteSpace(g))
+                    genreTotals[g] = genreTotals.GetValueOrDefault(g) + s.ActiveSeconds;
+            }
+        }
+
+        var peakHour = Array.IndexOf(hourTotals, hourTotals.Max());
+        var chronotype = peakHour switch
+        {
+            >= 5 and < 11 => "EarlyBird",
+            >= 11 and < 17 => "Daytime",
+            >= 17 and < 22 => "Evening",
+            _ => "NightOwl"
+        };
+
+        var genreSum = Math.Max(1L, genreTotals.Values.Sum());
+        var topGenres = genreTotals
+            .OrderByDescending(k => k.Value)
+            .Take(5)
+            .Select(k => new WrappedGenreDto
+            {
+                Name = k.Key,
+                TotalSeconds = k.Value,
+                Percentage = Math.Round((k.Value * 100.0) / genreSum, 1)
+            }).ToList();
+
+        var topItems = sessions
+            .GroupBy(s => s.SeriesId ?? s.ItemId)
+            .Select(g =>
+            {
+                var sample = g.First();
+                return new TopItemDto
+                {
+                    ItemId = g.Key,
+                    Name = sample.SeriesName ?? sample.ItemName,
+                    ItemType = sample.SeriesId.HasValue ? "Series" : sample.ItemType,
+                    SeriesName = sample.SeriesName,
+                    SeriesId = sample.SeriesId,
+                    TotalSeconds = g.Sum(x => x.ActiveSeconds),
+                    SessionCount = g.Count()
+                };
+            })
+            .OrderByDescending(x => x.TotalSeconds)
+            .Take(5)
+            .ToList();
+
+        var milestones = new List<string>();
+        if (totalSeconds >= 3600 * 10) milestones.Add("10Hours");
+        if (totalSeconds >= 3600 * 100) milestones.Add("100Hours");
+        if (totalSeconds >= 3600 * 500) milestones.Add("500Hours");
+        if (longestStreak >= 7) milestones.Add("Streak7");
+        if (longestStreak >= 30) milestones.Add("Streak30");
+        if (breakdown.BookSeconds >= 3600 * 10) milestones.Add("Bookworm");
+        if (chronotype == "NightOwl" && totalSeconds >= 3600) milestones.Add("NightOwl");
+
+        return StatsOperationResult<WrappedReportDto>.Ok(new WrappedReportDto
+        {
+            UserId = target.Id,
+            UserName = target.Username,
+            Year = resolvedYear,
+            Month = month.HasValue ? Math.Clamp(month.Value, 1, 12) : null,
+            TotalSeconds = totalSeconds,
+            TotalSessions = sessions.Count,
+            ActiveDays = dayTotals.Count(k => k.Value > 0),
+            LongestStreakDays = longestStreak,
+            CurrentStreakDays = currentStreak,
+            PeakHourUtc = peakHour,
+            Chronotype = chronotype,
+            BingeDayDate = bingeDay.Value > 0 ? bingeDay.Key.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null,
+            BingeDaySeconds = bingeDay.Value,
+            Breakdown = breakdown,
+            TopItems = topItems,
+            TopGenres = topGenres,
+            Milestones = milestones
+        });
+    }
+
+    /// <inheritdoc />
+    public async Task<StatsOperationResult<IReadOnlyList<LeaderboardEntryDto>>> GetLeaderboardAsync(User caller, int days, CancellationToken ct)
+    {
+        if (!_config.Current.EnableLeaderboard)
+            return StatsOperationResult<IReadOnlyList<LeaderboardEntryDto>>.Forbidden("Leaderboard is disabled.");
+
+        var span = Math.Clamp(days, 1, _config.Current.GetEffectiveMaxRangeDays());
+        var today = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
+        var from = today.AddDays(-(span - 1));
+
+        var prefs = await _store.GetAllPreferencesAsync(ct).ConfigureAwait(false);
+        var optedInIds = prefs.Where(p => p.Value.ShowOnLeaderboard == true).Select(p => p.Key).ToHashSet();
+        if (optedInIds.Count == 0) return StatsOperationResult<IReadOnlyList<LeaderboardEntryDto>>.Ok([]);
+
+        var buckets = await _store.GetDailyBucketsAsync(null, from, today, ct).ConfigureAwait(false);
+        var byUser = buckets.Where(b => optedInIds.Contains(b.UserId)).GroupBy(b => b.UserId);
+
+        var entries = new List<LeaderboardEntryDto>();
+        foreach (var group in byUser)
+        {
+            var u = _userManager.GetUserById(group.Key);
+            if (u is null) continue;
+            var activeDays = group.Where(b => b.TotalSeconds > 0)
+                .Select(b => DateOnly.TryParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? (DateOnly?)d : null)
+                .Where(d => d.HasValue).Select(d => d!.Value);
+            var (streak, _) = StatsCategoryHelper.ComputeStreaks(activeDays, today);
+            entries.Add(new LeaderboardEntryDto
+            {
+                UserId = u.Id,
+                UserName = u.Username,
+                PrimaryImageTag = u.ProfileImage is not null ? u.Id.ToString("N")[..8] : null,
+                TotalSeconds = group.Sum(b => b.TotalSeconds),
+                CurrentStreakDays = streak,
+                IsCurrentUser = u.Id == caller.Id
+            });
+        }
+
+        var ranked = entries.OrderByDescending(e => e.TotalSeconds).ToList();
+        for (var i = 0; i < ranked.Count; i++) ranked[i].Rank = i + 1;
+        return StatsOperationResult<IReadOnlyList<LeaderboardEntryDto>>.Ok(ranked);
+    }
+}

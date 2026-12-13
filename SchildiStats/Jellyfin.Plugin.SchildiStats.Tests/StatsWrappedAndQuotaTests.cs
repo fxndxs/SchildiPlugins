@@ -1,0 +1,131 @@
+using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Database.Implementations.Enums;
+using Jellyfin.Plugin.SchildiStats.Configuration;
+using Jellyfin.Plugin.SchildiStats.Models;
+using Jellyfin.Plugin.SchildiStats.Services;
+using Jellyfin.Plugin.SchildiStats.Storage;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Session;
+using Moq;
+using Xunit;
+
+namespace Jellyfin.Plugin.SchildiStats.Tests;
+
+internal sealed class FakeStatsTime(DateTimeOffset start) : TimeProvider
+{
+    private DateTimeOffset _now = start.ToUniversalTime();
+    public override DateTimeOffset GetUtcNow() => _now;
+    public void Advance(TimeSpan d) => _now = _now.Add(d);
+}
+
+internal sealed class StaticStatsConfig(PluginConfiguration cfg) : IStatsConfigurationProvider
+{
+    public PluginConfiguration Current => cfg;
+    public string PluginVersion => "2.0.0";
+}
+
+internal sealed class EmptyLiveProvider : ILiveWatchtimeProvider
+{
+    public IReadOnlyList<DailyWatchtimeDelta> GetUnflushedDeltas(Guid userId) => [];
+}
+
+internal sealed class TempStatsPath : IPluginDataPathProvider, IDisposable
+{
+    public TempStatsPath()
+    {
+        DataDirectoryPath = Path.Combine(Path.GetTempPath(), $"schildi-stats-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(DataDirectoryPath);
+    }
+
+    public string DataDirectoryPath { get; }
+    public void Dispose() { try { if (Directory.Exists(DataDirectoryPath)) Directory.Delete(DataDirectoryPath, true); } catch { } }
+}
+
+public sealed class StatsWrappedAndQuotaTests
+{
+    private static User MakeUser(string name, bool admin = false)
+    {
+        var u = new User(name, "default", "default");
+        u.Permissions.Add(new Permission(PermissionKind.IsAdministrator, admin));
+        return u;
+    }
+
+    [Fact]
+    public void ActivePlaybackSession_SplitsMidnightAndIgnoresPausedTime()
+    {
+        var start = new DateTimeOffset(2026, 12, 13, 23, 55, 0, TimeSpan.Zero);
+        var s = new ActivePlaybackSession(Guid.NewGuid(), Guid.NewGuid(), "Interstellar", "Movie", null, null, ["Sci-Fi"], "Schildi", start, isPaused: false);
+
+        s.Advance(start.AddMinutes(10), isPaused: true, TimeSpan.FromMinutes(15));  // 5 min day 1 + 5 min day 2
+        s.Advance(start.AddMinutes(20), isPaused: false, TimeSpan.FromMinutes(15)); // 10 min paused -> ignored
+
+        var deltas = s.TakeFlushDeltas(15);
+        Assert.Equal(2, deltas.Count);
+        Assert.Equal(300, deltas.First(d => d.UtcDate == new DateOnly(2026, 12, 13)).AddedSeconds);
+        Assert.Equal(300, deltas.First(d => d.UtcDate == new DateOnly(2026, 12, 14)).AddedSeconds);
+        Assert.Equal(600, s.TotalActiveSeconds);
+    }
+
+    [Fact]
+    public async Task ReadingSessionWrappedLeaderboardAndQuotas_WorkEndToEnd()
+    {
+        using var path = new TempStatsPath();
+        using var statsStore = new JsonStatsStore(path);
+        using var quotaStore = new JsonQuotaStore(path);
+        var time = new FakeStatsTime(new DateTimeOffset(2026, 12, 13, 22, 30, 0, TimeSpan.Zero));
+        var cfg = new StaticStatsConfig(new PluginConfiguration());
+
+        var admin = MakeUser("Findus", admin: true);
+        var kid = MakeUser("Max");
+        var book = new Book { Id = Guid.NewGuid(), Name = "Dune", Genres = ["Sci-Fi"] };
+
+        var users = new Mock<IUserManager>();
+        users.Setup(u => u.GetUserById(admin.Id)).Returns(admin);
+        users.Setup(u => u.GetUserById(kid.Id)).Returns(kid);
+
+        var library = new Mock<ILibraryManager>();
+        library.Setup(l => l.GetItemById<BaseItem>(book.Id, It.IsAny<User>())).Returns(book);
+
+        var sessions = new Mock<ISessionManager>();
+        sessions.Setup(s => s.Sessions).Returns([]);
+
+        var reportSvc = new StatsReportService(users.Object, library.Object, statsStore, cfg, new EmptyLiveProvider(), time);
+        var wrappedSvc = new WrappedService(users.Object, statsStore, cfg, time);
+        var quotaSvc = new QuotaService(users.Object, quotaStore, statsStore, new EmptyLiveProvider(), sessions.Object, cfg, time);
+
+        // Opt-in to leaderboard & record reading session
+        await reportSvc.UpdatePreferencesAsync(kid, new UpdateStatsPreferencesRequest { TrackingEnabled = true, ShowOnLeaderboard = true }, CancellationToken.None);
+        var reading = await reportSvc.RecordReadingSessionAsync(kid, new ReadingSessionRequest
+        {
+            ItemId = book.Id,
+            DurationSeconds = 3600,
+            ClientName = "SchildiBooks"
+        }, CancellationToken.None);
+        Assert.Equal(StatsOperationStatus.Ok, reading.Status);
+
+        var report = await reportSvc.GetReportAsync(kid, null, 7, CancellationToken.None);
+        Assert.Equal(3600, report.Value!.Breakdown.BookSeconds);
+        Assert.Equal(1, report.Value.CurrentStreakDays);
+
+        // Wrapped detects NightOwl chronotype (21:30–22:30 UTC), Sci-Fi genre, top item
+        var wrapped = await wrappedSvc.GetWrappedAsync(kid, null, 2026, null, CancellationToken.None);
+        Assert.Equal(StatsOperationStatus.Ok, wrapped.Status);
+        Assert.Equal(3600, wrapped.Value!.TotalSeconds);
+        Assert.Equal("Sci-Fi", wrapped.Value.TopGenres[0].Name);
+
+        // Opt-in leaderboard lists Max
+        var lb = await wrappedSvc.GetLeaderboardAsync(admin, 30, CancellationToken.None);
+        Assert.Single(lb.Value!);
+        Assert.Equal("Max", lb.Value![0].UserName);
+
+        // Daily quota 60 min -> already 60 min used -> exceeded; grant +15 min bonus -> no longer exceeded
+        var q1 = await quotaSvc.SetQuotaAsync(admin, kid.Id, 60, CancellationToken.None);
+        Assert.True(q1.Value!.IsExceeded);
+        Assert.Equal(0, q1.Value.RemainingMinutesToday);
+
+        var q2 = await quotaSvc.GrantBonusAsync(admin, kid.Id, 15, CancellationToken.None);
+        Assert.False(q2.Value!.IsExceeded);
+        Assert.Equal(15, q2.Value.RemainingMinutesToday);
+    }
+}

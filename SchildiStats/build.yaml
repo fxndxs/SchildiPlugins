@@ -1,0 +1,20 @@
+---
+name: "SchildiStats"
+guid: "4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60"
+version: "2.0.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Live screen time tracking, SchildiBooks reading time, yearly/monthly Wrapped recaps, streaks, opt-in leaderboards, and optional daily quotas."
+description: >
+  Comprehensive statistics and time-tracking plugin for Jellyfin: tracks active playback from
+  ISessionManager plus SchildiBooks reading sessions, generates daily/breakdown reports, top items,
+  yearly & monthly Wrapped summaries (genres, chronotype, streaks, binge records), opt-in server
+  leaderboards, and optional per-user daily time quotas with admin bonus grants (/SchildiStats/...).
+owner: "fxndxs"
+category: "General"
+artifacts:
+- "Jellyfin.Plugin.SchildiStats.dll"
+changelog: >
+  Release v2.0.0 (renamed from SchildiWatchtime): modular architecture adding Schildi Wrapped
+  yearly/monthly recaps, SchildiBooks reading session tracking, streaks & opt-in server leaderboard,
+  and optional daily per-user time quotas with admin bonus grants.

@@ -1,0 +1,55 @@
+using Jellyfin.Plugin.SchildiStats.Models;
+using Jellyfin.Plugin.SchildiStats.Services;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Net;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Jellyfin.Plugin.SchildiStats.Controllers;
+
+/// <summary>Wrapped yearly/monthly recaps and opt-in leaderboard endpoints under <c>/SchildiStats</c>.</summary>
+[ApiController]
+[Authorize]
+[Route("SchildiStats")]
+[Produces("application/json")]
+public sealed class WrappedController : ControllerBase
+{
+    private readonly IWrappedService _service;
+    private readonly IAuthorizationContext _auth;
+    private readonly IUserManager _users;
+
+    /// <summary>Initializes a new instance of <see cref="WrappedController"/>.</summary>
+    public WrappedController(IWrappedService service, IAuthorizationContext auth, IUserManager users)
+    {
+        _service = service;
+        _auth = auth;
+        _users = users;
+    }
+
+    /// <summary>Gets a yearly or monthly Schildi Wrapped summary.</summary>
+    [HttpGet("Wrapped")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<WrappedReportDto>> Wrapped(
+        [FromQuery] int? year = null,
+        [FromQuery] int? month = null,
+        [FromQuery] Guid? userId = null,
+        CancellationToken ct = default)
+    {
+        var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
+        if (user is null) return Unauthorized();
+        return ControllerAuthHelper.ToActionResult(this, await _service.GetWrappedAsync(user, userId, year, month, ct).ConfigureAwait(false));
+    }
+
+    /// <summary>Gets the opt-in server leaderboard.</summary>
+    [HttpGet("Leaderboard")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<LeaderboardEntryDto>>> Leaderboard(
+        [FromQuery] int days = 30,
+        CancellationToken ct = default)
+    {
+        var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
+        if (user is null) return Unauthorized();
+        return ControllerAuthHelper.ToActionResult(this, await _service.GetLeaderboardAsync(user, days, ct).ConfigureAwait(false));
+    }
+}
