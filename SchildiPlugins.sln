@@ -2,17 +2,21 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiRating", "SchildiRating\Jellyfin.Plugin.SchildiRating\Jellyfin.Plugin.SchildiRating.csproj", "{B7E1D2F0-8A4C-4F1E-9C3A-2D5E6F7A8B90}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiConnect", "SchildiConnect\Jellyfin.Plugin.SchildiConnect\Jellyfin.Plugin.SchildiConnect.csproj", "{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiRating.Tests", "SchildiRating\Jellyfin.Plugin.SchildiRating.Tests\Jellyfin.Plugin.SchildiRating.Tests.csproj", "{C8F2E3A1-9B5D-4A2F-8D4B-3E6F7A8B9C01}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiConnect.Tests", "SchildiConnect\Jellyfin.Plugin.SchildiConnect.Tests\Jellyfin.Plugin.SchildiConnect.Tests.csproj", "{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiWatchtime", "SchildiWatchtime\Jellyfin.Plugin.SchildiWatchtime\Jellyfin.Plugin.SchildiWatchtime.csproj", "{D9A3F4B2-1C6E-4B30-9E5C-4F7A8B9C0D12}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiSocial", "SchildiSocial\Jellyfin.Plugin.SchildiSocial\Jellyfin.Plugin.SchildiSocial.csproj", "{B7E1D2F0-8A4C-4F1E-9C3A-2D5E6F7A8B90}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiWatchtime.Tests", "SchildiWatchtime\Jellyfin.Plugin.SchildiWatchtime.Tests\Jellyfin.Plugin.SchildiWatchtime.Tests.csproj", "{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiSocial.Tests", "SchildiSocial\Jellyfin.Plugin.SchildiSocial.Tests\Jellyfin.Plugin.SchildiSocial.Tests.csproj", "{C8F2E3A1-9B5D-4A2F-8D4B-3E6F7A8B9C01}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiMessage", "SchildiMessage\Jellyfin.Plugin.SchildiMessage\Jellyfin.Plugin.SchildiMessage.csproj", "{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiStats", "SchildiStats\Jellyfin.Plugin.SchildiStats\Jellyfin.Plugin.SchildiStats.csproj", "{D9A3F4B2-1C6E-4B30-9E5C-4F7A8B9C0D12}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiMessage.Tests", "SchildiMessage\Jellyfin.Plugin.SchildiMessage.Tests\Jellyfin.Plugin.SchildiMessage.Tests.csproj", "{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiStats.Tests", "SchildiStats\Jellyfin.Plugin.SchildiStats.Tests\Jellyfin.Plugin.SchildiStats.Tests.csproj", "{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiLibrary", "SchildiLibrary\Jellyfin.Plugin.SchildiLibrary\Jellyfin.Plugin.SchildiLibrary.csproj", "{13E7A8F6-5B0C-4F74-D29A-831E2F3A4B56}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.SchildiLibrary.Tests", "SchildiLibrary\Jellyfin.Plugin.SchildiLibrary.Tests\Jellyfin.Plugin.SchildiLibrary.Tests.csproj", "{24F8B9A7-6C1D-4085-E3AB-942F3A4B5C67}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -20,6 +24,14 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Release|Any CPU.Build.0 = Release|Any CPU
 		{B7E1D2F0-8A4C-4F1E-9C3A-2D5E6F7A8B90}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{B7E1D2F0-8A4C-4F1E-9C3A-2D5E6F7A8B90}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B7E1D2F0-8A4C-4F1E-9C3A-2D5E6F7A8B90}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -36,13 +48,13 @@ Global
 		{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E0B4A5C3-2D7F-4C41-AF6D-508B9C0D1E23}.Release|Any CPU.Build.0 = Release|Any CPU
-		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{F1C5B6D4-3E8A-4D52-B07E-619C0D1E2F34}.Release|Any CPU.Build.0 = Release|Any CPU
-		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{A2D6C7E5-4F9B-4E63-C18F-720D1E2F3A45}.Release|Any CPU.Build.0 = Release|Any CPU
+		{13E7A8F6-5B0C-4F74-D29A-831E2F3A4B56}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{13E7A8F6-5B0C-4F74-D29A-831E2F3A4B56}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{13E7A8F6-5B0C-4F74-D29A-831E2F3A4B56}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{13E7A8F6-5B0C-4F74-D29A-831E2F3A4B56}.Release|Any CPU.Build.0 = Release|Any CPU
+		{24F8B9A7-6C1D-4085-E3AB-942F3A4B5C67}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{24F8B9A7-6C1D-4085-E3AB-942F3A4B5C67}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{24F8B9A7-6C1D-4085-E3AB-942F3A4B5C67}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{24F8B9A7-6C1D-4085-E3AB-942F3A4B5C67}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

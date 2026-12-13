@@ -3,25 +3,27 @@ name: Release Jellyfin Plugin
 on:
   push:
     tags:
-      - "schildirating-v*"
-      - "schildiwatchtime-v*"
-      - "schildimessage-v*"
+      - "schildiconnect-v*"
+      - "schildisocial-v*"
+      - "schildistats-v*"
+      - "schildilibrary-v*"
   workflow_dispatch:
     inputs:
       plugin:
         description: "Plugin to release"
         required: true
         type: choice
-        default: "SchildiMessage"
+        default: "all"
         options:
-          - SchildiRating
-          - SchildiWatchtime
-          - SchildiMessage
+          - SchildiConnect
+          - SchildiSocial
+          - SchildiStats
+          - SchildiLibrary
           - all
       version:
-        description: "Release version (e.g. 1.0.0 or 1.0.0.0)"
+        description: "Release version (e.g. 2.0.0 or 1.0.0)"
         required: true
-        default: "1.0.0"
+        default: "2.0.0"
       changelog:
         description: "Release changelog (leave empty to use build.yaml)"
         required: false
@@ -60,17 +62,21 @@ jobs:
           else
             TAG="${GITHUB_REF_NAME}"
             case "$TAG" in
-              schildirating-v*)
-                TARGET_PLUGIN="SchildiRating"
-                RAW_VERSION="${TAG#schildirating-v}"
+              schildiconnect-v*)
+                TARGET_PLUGIN="SchildiConnect"
+                RAW_VERSION="${TAG#schildiconnect-v}"
                 ;;
-              schildiwatchtime-v*)
-                TARGET_PLUGIN="SchildiWatchtime"
-                RAW_VERSION="${TAG#schildiwatchtime-v}"
+              schildisocial-v*)
+                TARGET_PLUGIN="SchildiSocial"
+                RAW_VERSION="${TAG#schildisocial-v}"
                 ;;
-              schildimessage-v*)
-                TARGET_PLUGIN="SchildiMessage"
-                RAW_VERSION="${TAG#schildimessage-v}"
+              schildistats-v*)
+                TARGET_PLUGIN="SchildiStats"
+                RAW_VERSION="${TAG#schildistats-v}"
+                ;;
+              schildilibrary-v*)
+                TARGET_PLUGIN="SchildiLibrary"
+                RAW_VERSION="${TAG#schildilibrary-v}"
                 ;;
               *)
                 echo "Unsupported tag format: $TAG" >&2
@@ -80,7 +86,6 @@ jobs:
             CUSTOM_CHANGELOG=""
           fi
 
-          # Normalize to 4-part Jellyfin version (e.g. 1.0.0 -> 1.0.0.0)
           CLEAN_VERSION="${RAW_VERSION#v}"
           IFS='.' read -r -a PARTS <<< "$CLEAN_VERSION"
           while [[ ${#PARTS[@]} -lt 4 ]]; do
@@ -91,7 +96,7 @@ jobs:
           TIMESTAMP="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
           if [[ "$TARGET_PLUGIN" == "all" ]]; then
-            PLUGINS="SchildiRating SchildiWatchtime SchildiMessage"
+            PLUGINS="SchildiConnect SchildiSocial SchildiStats SchildiLibrary"
           else
             PLUGINS="$TARGET_PLUGIN"
           fi

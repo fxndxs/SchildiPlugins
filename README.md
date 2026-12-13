@@ -1,8 +1,6 @@
-# SchildiPlugins (Jellyfin 12.4 / .NET 10)
+# SchildiPlugins — Vier-Säulen-Suite (Jellyfin 12.4 / .NET 10, vorbereitet für 13.0)
 
-Gemeinsames Plugin-Repository für alle **Schildi-Plugins** für **Jellyfin 12.4 (.NET 10)**. Mit einem einzigen Repository-Link im Jellyfin-Dashboard lassen sich alle Plugins gemeinsam installieren und automatisch aktuell halten.
-
-> Entwickelt von [fxndxs](https://github.com/fxndxs) mit Unterstützung von **Gemini 4**.
+Gemeinsames Plugin-Repository für alle vier **Schildi-Plugins** für **Jellyfin 12.4 (.NET 10)** – modular, Zero-Dependency und über `Directory.Build.props` zentral auf das kommende **Jellyfin 13.0** (ID-basiertes Linking, keine `[Obsolete]`-APIs, zentrale TargetFramework-/NuGet-Steuerung) vorbereitet.
 
 ---
 
@@ -18,44 +16,36 @@ Gemeinsames Plugin-Repository für alle **Schildi-Plugins** für **Jellyfin 12.4
 
 ---
 
-## Enthaltene Plugins
+## Die vier Säulen
 
 | Plugin | API-Route | Beschreibung | Dokumentation |
 |---|---|---|---|
-| **SchildiRating** | `/SchildiRating/...` | Teilt native Jellyfin-Favoriten (Herzchen), Likes/Dislikes, Beliebtheit (inkl. gestreamter Stunden) und Benutzer-Kommentare mit Spoiler-Schutz innerhalb deines Servers. | [SchildiRating/README.md](SchildiRating/README.md) |
-| **SchildiWatchtime** | `/SchildiWatchtime/...` | Erfasst aktive Wiedergabezeit live über Jellyfins native `ISessionManager`-Events (inkl. Pausen-, Mitternachts-, Multi-User- & Absturz-Handling) und liefert Bildschirmzeit-Berichte, Top-Titel, Verlauf, Privatsphäre und optionalen nativen Backfill. | [SchildiWatchtime/README.md](SchildiWatchtime/README.md) |
-| **SchildiMessage** | `/SchildiMessage/...` | Sendet Medien-Empfehlungen (mit persönlichen Worten, Spoiler-Schutz & optionalem Zeitstempel) an andere Nutzer auf dem Server inkl. nativer Live-Hinweise (`ISessionManager`) und erzeugt datenschutzfreundliche Kurz-Links & QR-Code-Bridges (`/SchildiMessage/s/{code}`). | [SchildiMessage/README.md](SchildiMessage/README.md) |
+| **SchildiConnect** | `/SchildiConnect/...` | Direkte Empfehlungen (+ Reaktionen), Kurz-/QR-Links (`/s/{code}`, `/v/{code}`), Filmabend-Abstimmung & Match-Finder, Problem melden, Mini-Wünsche (mit `ItemAdded`-Auto-Erfüllung), Admin-Pinnwand & gebündelter Neuheiten-Radar. | [SchildiConnect/README.md](SchildiConnect/README.md) |
+| **SchildiSocial** | `/SchildiSocial/...` | Geteilte native Favoriten/Likes, Server-Beliebtheit (inkl. gestreamter Stunden), Spoiler-Kommentare, Szenen-Momente (Kaleidescape, Heimkino-Demos, Post-Credits-Warnung), Kapitel-Overlays & SchildiBooks Buchclub-Zitate. | [SchildiSocial/README.md](SchildiSocial/README.md) |
+| **SchildiStats** | `/SchildiStats/...` | Live-Bildschirmzeit (`ISessionManager`), SchildiBooks-Lesezeit, Jahres-/Monats-**Wrapped** (Genres, Chronotyp, Streaks, Meilensteine), Opt-in-Bestenliste & optionale Tages-Zeitkontingente inkl. Admin-Bonus. | [SchildiStats/README.md](SchildiStats/README.md) |
+| **SchildiLibrary** | `/SchildiLibrary/...` | Eigene Watchlist („Später schauen“, Auto-Entfernen nach Wiedergabe), synchronisierte & teilbare In-Universum-Timelines (auch Apple TV), kollaborative & dynamische Smart-Listen, SchildiBooks-Markierungen-Sync (+ Markdown-Export) & Konto-Namespace-Sync. | [SchildiLibrary/README.md](SchildiLibrary/README.md) |
 
 ---
 
-## Architektur-Prinzipien
+## Jellyfin 12.4 & Vorbereitung auf Jellyfin 13.0
 
-- **Maximale Nutzung nativer Jellyfin-APIs:** Authentifizierung (`IAuthorizationContext`), Benutzer & Rechte (`IUserManager`, `PermissionKind`), Bibliothek & Jugendschutz (`ILibraryManager`, `InternalItemsQuery`), `IUserDataManager`, Live-Sessions (`ISessionManager` + `IHostedService`) und geplante Aufgaben (`IScheduledTask`).
-- **Zero-Dependency:** Jedes Plugin besteht aus genau einer eigenen DLL ohne externe Datenbank- oder Laufzeit-Abhängigkeiten. Persistente Daten liegen atomar als JSON in Jellyfins offiziellem `DataFolderPath`.
-- **Unabhängige Versionierung:** Alle Plugins haben eigene stabile GUIDs, eigene `build.yaml`-Dateien und können über Git-Tags unabhängig voneinander veröffentlicht werden.
+- **Zentrales Target in `Directory.Build.props`:** `<SchildiTargetFramework>` (`net10.0`) und `<JellyfinPackageVersion>` (`12.4.0`) gelten für alle 4 Plugins & 4 Testprojekte. Beim Erscheinen von Jellyfin 13.0 reicht ein zentraler Override (`-p:JellyfinPackageVersion=13.0.0 -p:SchildiTargetFramework=net11.0`).
+- **Zukunftssichere API-Nutzung:** Keine `[Obsolete]`-Member, `IUserManager.GetUsers()`, `IUserDataManager.GetUserDataBatch(...)`, ID-basierte Entitäts-Abos (`Guid TargetId`, passend zu Jellyfin-13-Credits/People-Refactor), reine öffentliche `BaseItem`-Verträge ohne Musik-/EF-Interna.
 
 ---
 
 ## Entwicklung, Tests & Releases
 
-Voraussetzung: **.NET 10 SDK**.
-
 ```bash
-# Alle Plugins bauen & testen
-dotnet test SchildiPlugins.sln
+# Alle 4 Plugins bauen & testen
+dotnet test SchildiPlugins.sln -c Release
 
-# Einzelnes Plugin oder alle lokal paketieren (erzeugt dist/<Plugin>_<Version>.zip)
-./scripts/package-plugin.sh SchildiRating
-./scripts/package-plugin.sh SchildiWatchtime
-./scripts/package-plugin.sh SchildiMessage
+# Alle 4 Plugins lokal paketieren
 ./scripts/package-plugin.sh all
 ```
 
-### Neue Plugin-Version veröffentlichen
-
-- **SchildiRating:** `git tag schildirating-v1.2.0 && git push origin schildirating-v1.2.0`
-- **SchildiWatchtime:** `git tag schildiwatchtime-v1.0.0 && git push origin schildiwatchtime-v1.0.0`
-- **SchildiMessage:** `git tag schildimessage-v1.0.0 && git push origin schildimessage-v1.0.0`
-- Alternativ manuell unter **GitHub → Actions → Release Jellyfin Plugin → Run workflow** (`SchildiRating`, `SchildiWatchtime`, `SchildiMessage` oder `all`).
-
-Der Workflow führt alle Tests der Solution aus, baut das jeweilige Release-ZIP inkl. `meta.json` & MD5-Prüfsumme, legt das GitHub Release an und aktualisiert automatisch den passenden Eintrag im gemeinsamen [manifest.json](manifest.json).
+### Releases per Git-Tag
+- `schildiconnect-v2.0.0`
+- `schildisocial-v2.0.0`
+- `schildistats-v2.0.0`
+- `schildilibrary-v1.0.0`

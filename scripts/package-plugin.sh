@@ -67,15 +67,16 @@ package_one() {
 
 case "$TARGET" in
     all)
-        package_one "SchildiRating"
-        package_one "SchildiWatchtime"
-        package_one "SchildiMessage"
+        package_one "SchildiConnect"
+        package_one "SchildiSocial"
+        package_one "SchildiStats"
+        package_one "SchildiLibrary"
         ;;
-    SchildiRating|SchildiWatchtime|SchildiMessage)
+    SchildiConnect|SchildiSocial|SchildiStats|SchildiLibrary)
         package_one "$TARGET"
         ;;
     *)
-        echo "Usage: $0 [SchildiRating|SchildiWatchtime|SchildiMessage|all]" >&2
+        echo "Usage: $0 [SchildiConnect|SchildiSocial|SchildiStats|SchildiLibrary|all]" >&2
         exit 1
         ;;
 esac
