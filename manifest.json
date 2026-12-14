@@ -45,12 +45,20 @@
   },
   {
     "guid": "9c7a3e51-2b4d-4e86-a1f9-6d2c8e4b7a30",
-    "name": "SchildiMessage",
-    "description": "Lets users on the same Jellyfin server recommend movies, series, seasons, episodes, and other media with optional notes and timestamps, push live session notifications via ISessionManager, and generate privacy-preserving short share links and QR code bridges (/SchildiMessage/...).",
-    "overview": "Send media recommendations with personal notes, optional timestamps, share links, and QR code bridges across users on your Jellyfin server.",
+    "name": "SchildiConnect",
+    "description": "Unified communication and interaction hub for Jellyfin servers: direct media recommendations with notes/spoilers/timestamps/reactions, privacy-preserving short share & QR code bridges, movie-night swipe voting & match finder, playback issue reports, lightweight media requests with auto-fulfillment, admin announcements, and bundled new-release alerts (/SchildiConnect/...).",
+    "overview": "In-server recommendations, QR share links, movie-night voting, issue reports, media requests, server announcements, and release radar for Jellyfin.",
     "owner": "fxndxs",
     "category": "General",
     "versions": [
+      {
+        "version": "2.0.0.0",
+        "changelog": "Release v2.0.0 (renamed from SchildiMessage): unified SchildiConnect hub adding message reactions, movie-night voting & match finder, playback issue reports, optional media requests with ItemAdded auto-fulfillment, server announcements, and bundled release radar alerts.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildiconnect-v2.0.0/SchildiConnect_2.0.0.0.zip",
+        "checksum": "6047d112d550515a69d8e99d6e2b6473",
+        "timestamp": "2026-12-14T10:57:17Z"
+      },
       {
         "version": "1.0.0.0",
         "changelog": "Initial release v1.0.0 for Jellyfin 12.4 (.NET 10): direct in-server media recommendations with optional notes/spoilers/timestamps, native ISessionManager live notifications, privacy-preserving short share links and HTML bridge (/SchildiMessage/s/{code}), per-user privacy preferences, and scheduled cleanup task.",
