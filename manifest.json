@@ -1,12 +1,20 @@
 [
   {
     "guid": "8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20",
-    "name": "SchildiRating",
-    "description": "Shares native Jellyfin favorites, likes, and user comments across users on the same server via a REST API (/SchildiRating/...).",
-    "overview": "Shares native Jellyfin favorites, likes, and user comments within your server.",
+    "name": "SchildiSocial",
+    "description": "Community social layer for Jellyfin servers: shares native favorites and likes/dislikes, calculates server popularity with streamed hours, hosts spoiler-protected item comments, personal and shared scene moments (Kaleidescape, home-theater demos, post-credits warnings), chapter name overlays, and book-club quotes (/SchildiSocial/...).",
+    "overview": "Shared favorites, likes, server popularity, spoiler-safe comments, scene moments, post-credits alerts, chapter labels, and book-club quotes.",
     "owner": "fxndxs",
     "category": "General",
     "versions": [
+      {
+        "version": "2.0.0.0",
+        "changelog": "Release v2.0.0 (renamed from SchildiRating): modular SchildiSocial architecture adding scene moments (favorite scenes, home-theater demo reel, post-credits hints), chapter name overlays, and SchildiBooks book-club quotes alongside shared favorites, likes, popularity, and spoiler-safe comments.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildisocial-v2.0.0/SchildiSocial_2.0.0.0.zip",
+        "checksum": "a98f35d44909c909bbecb59c863b6277",
+        "timestamp": "2026-12-14T11:09:18Z"
+      },
       {
         "version": "1.1.0.0",
         "changelog": "Release v1.1.0 for Jellyfin 12.4 (.NET 10).",
