@@ -68,5 +68,23 @@
         "timestamp": "2026-12-13T18:23:48Z"
       }
     ]
+  },
+  {
+    "guid": "7e2d9c4a-5b81-4f32-9a6e-1c4f8d2b6e90",
+    "name": "SchildiLibrary",
+    "description": "Personal and curated library companion for Jellyfin: dedicated watchlist separated from favorites (with optional auto-remove on played), synchronized & shareable in-universe timelines (with TMDB resolution for missing entries), collaborative & rule-based smart lists, SchildiBooks tombstone-CRDT highlights sync with Markdown export, and cross-Apple-ID profile namespace sync (/SchildiLibrary/...).",
+    "overview": "Personal watchlist, synchronized in-universe timelines, collaborative & smart lists, SchildiBooks highlights sync/export, and cross-device profile sync.",
+    "owner": "fxndxs",
+    "category": "General",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "Initial release v1.0.0 for Jellyfin 12.4 (.NET 10): dedicated watchlist, synchronized in-universe timelines, collaborative & smart lists, SchildiBooks highlights CRDT merge + Markdown export, and per-user profile namespace sync.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildilibrary-v1.0.0/SchildiLibrary_1.0.0.0.zip",
+        "checksum": "61cefba2d7567a5686f5c00ba2d7c6c7",
+        "timestamp": "2026-12-14T10:58:04Z"
+      }
+    ]
   }
 ]
