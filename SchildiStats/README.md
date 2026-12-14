@@ -1,9 +1,33 @@
-# SchildiStats (Jellyfin 12.4 / .NET 10)
+# 📊 SchildiStats
 
-Statistik-, Bildschirmzeit- und Lesezeit-Plugin für Jellyfin (Nachfolger von `SchildiWatchtime`, stabile GUID `4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60`, Route `/SchildiStats/...`).
+[![Jellyfin](https://img.shields.io/badge/Jellyfin-12.4%2B-00A4DC?style=flat-square&logo=jellyfin&logoColor=white)](https://jellyfin.org)
+[![Version](https://img.shields.io/badge/Version-2.0.0-2EA043?style=flat-square)](../manifest.json)
+[![Route](https://img.shields.io/badge/API-%2FSchildiStats-F59E0B?style=flat-square)](#wichtige-endpunkte)
 
-## Module
-- **Live-Tracking & Berichte:** Erfasst unpausierte Wiedergabezeit über `ISessionManager` (inkl. Mitternachts-Split & Co-Watching) sowie E-Book-Lesezeit aus `SchildiBooks` (`POST /SchildiStats/ReadingSession`).
-- **Schildi Wrapped:** Jahres- und Monatsrückblick (`/SchildiStats/Wrapped`) mit Top-Titeln, Top-Genres, Chronotyp („Nachteule“), Binge-Rekord, Streaks und Meilensteinen.
-- **Opt-in-Bestenliste:** Datenschutzfreundliche Server-Bestenliste (`/SchildiStats/Leaderboard`), nur für aktiv zugestimmte Nutzer.
-- **Tages-Zeitkontingente:** Optionale Minuten-Limits je Konto inkl. Admin-Bonus („+15 Min. freigeben“) mit `ISessionManager`-Hinweis.
+Statistik-, Bildschirmzeit-, Lesezeit- und Wrapped-Plugin für Jellyfin-Server (GUID `4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60`).
+
+[← Zurück zur Übersicht](../README.md)
+
+---
+
+## ✨ Funktionen
+
+- **Live-Wiedergabezeit & Lesezeit:** Erfasst unpausierte Wiedergabe über Jellyfins `ISessionManager` (inkl. Mitternachts-Aufteilung und Co-Watching) sowie E-Book-Lesezeit aus `SchildiBooks`.
+- **Detaillierte Berichte:** Tagesverläufe, Aufschlüsselung nach Filmen, Serien, Audio und Büchern, Top-Titel, Verlauf und aktive Serien-Streaks.
+- **Schildi Wrapped:** Jahres- und Monatsrückblick mit Top-Titeln, Top-Genres, persönlichem Chronotyp (z. B. *Abend-Cineast* / *Nachteule*), Binge-Rekordtag, Streaks und Meilensteinen.
+- **Freiwillige Bestenliste (Opt-in):** Zeigt ausschließlich Nutzer an, die in ihren eigenen Einstellungen aktiv zugestimmt haben.
+- **Optionale Tages-Zeitkontingente:** Konfigurierbare tägliche Minuten-Limits je Konto (z. B. für Kinderprofile) inkl. `+15 Min.`-Admin-Bonus.
+
+---
+
+## 🔌 Wichtige Endpunkte
+
+| Methode | Route | Beschreibung |
+| :--- | :--- | :--- |
+| `GET` | `/SchildiStats/Info` | Plugin-Status, aktive Module & Admin-Flag |
+| `GET` / `PUT` | `/SchildiStats/Preferences` | Opt-out für Tracking & Opt-in für Bestenliste |
+| `GET` | `/SchildiStats/Report` · `/TopItems` · `/History` | Bildschirmzeit-Berichte, Top-Titel & Verlauf |
+| `POST` | `/SchildiStats/ReadingSession` | E-Book-Lesezeit aus `SchildiBooks` melden |
+| `GET` | `/SchildiStats/Wrapped` | Jahres- oder Monatsrückblick generieren |
+| `GET` | `/SchildiStats/Leaderboard` | Freiwillige Server-Bestenliste |
+| `GET` / `PUT` / `POST` | `/SchildiStats/Quota` · `/Quotas/{userId}` · `/Bonus` | Tageskontingente prüfen, setzen & Bonusminuten vergeben |

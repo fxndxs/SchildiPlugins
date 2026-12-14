@@ -1,10 +1,39 @@
-# SchildiConnect (Jellyfin 12.4 / .NET 10)
+# 📡 SchildiConnect
 
-Einheitlicher Kommunikations- und Interaktions-Hub für Jellyfin-Server (Nachfolger von `SchildiMessage`, stabile GUID `9c7a3e51-2b4d-4e86-a1f9-6d2c8e4b7a30`, Route `/SchildiConnect/...`).
+[![Jellyfin](https://img.shields.io/badge/Jellyfin-12.4%2B-00A4DC?style=flat-square&logo=jellyfin&logoColor=white)](https://jellyfin.org)
+[![Version](https://img.shields.io/badge/Version-2.0.0-2EA043?style=flat-square)](../manifest.json)
+[![Route](https://img.shields.io/badge/API-%2FSchildiConnect-6366F1?style=flat-square)](#wichtige-endpunkte)
 
-## Module
-- **Direktnachrichten & Reaktionen:** Medien-Empfehlungen an Server-Nutzer mit persönlicher Notiz, Spoiler-Schutz, optionalem Start-Zeitstempel, nativen `ISessionManager`-Live-Hinweisen und Quick-Reactions (`Watched`, `Watchlisted`, `Thanks`, `Reply`).
-- **Kurz-Links & QR-Code-Bridges:** Datenschutzfreundliche HTML-Seiten unter `/SchildiConnect/s/{code}` (Medien-Share) und `/SchildiConnect/v/{code}` (Filmabend-Abstimmung) ohne Preisgabe privater Metadaten.
-- **Filmabend-Abstimmung & Match-Finder:** Live-Abstimmungen (manuelle oder auto-gefilterte Kandidaten mit Rechte-/Ungesehen-Prüfung für alle Teilnehmer) sowie asynchroner Swipe-Match-Finder.
-- **Desk (Problem melden, Mini-Wünsche, Pinnwand):** Technische Wiedergabe-/Datei-Fehlermeldungen, optionale Medienwünsche mit Auto-Erfüllung via `ILibraryManager.ItemAdded` und zeitgesteuerte Admin-Ankündigungen.
-- **Neuheiten-Radar:** ID-basierte Abos (Serie, Person, Künstler, Autor, Genre) + Auto-Tracking geschauter Serien mit 30-Minuten-Bündelung und optionalem Webhook/`ntfy`-Ausgang.
+Einheitlicher Kommunikations- und Interaktions-Hub für Jellyfin-Server (GUID `9c7a3e51-2b4d-4e86-a1f9-6d2c8e4b7a30`).
+
+[← Zurück zur Übersicht](../README.md)
+
+---
+
+## ✨ Funktionen
+
+- **Direktnachrichten & Quick-Reactions:** Filme, Serien, Staffeln und Folgen an andere Nutzer auf demselben Server empfehlen — mit Notiz, Spoiler-Schutz, optionalem Start-Zeitstempel, nativen `ISessionManager`-Live-Bannern und Ein-Klick-Reaktionen (`Watched`, `Watchlisted`, `Thanks`, `Reply`).
+- **Kurz-Links & QR-Code-Bridges:** Datenschutzfreundliche HTML-Weiterleitungen unter `/SchildiConnect/s/{code}` (Medien-Share) und `/SchildiConnect/v/{code}` (Filmabend-Lobby), die ohne Anmeldung keinerlei private Metadaten preisgeben.
+- **Filmabend-Abstimmung & Match-Finder:** Gemeinsame Abstimmungsrunden mit manuellen oder automatisch gefilterten Kandidaten (inkl. Zugriffs- und Ungesehen-Prüfung) sowie asynchronem Swipe-Match-Finder.
+- **Desk (Probleme, Wünsche, Pinnwand):** Technische Wiedergabe-Fehlermeldungen (inkl. serverseitigem Dateinamen für Admins), schlanke Medienwünsche mit automatischer Erfüllung über `ILibraryManager.ItemAdded` und zeitgesteuerte Admin-Ankündigungen.
+- **Neuheiten-Radar:** ID-basierte Abos (`Series`, `Person`, `MusicArtist`, `Author`, `Genre`) plus optionales Auto-Tracking geschauter Serien mit 30-Minuten-Bündelung und optionalem Webhook/`ntfy`.
+
+---
+
+## 🔌 Wichtige Endpunkte
+
+| Methode | Route | Beschreibung |
+| :--- | :--- | :--- |
+| `GET` | `/SchildiConnect/Info` | Plugin-Status, Features & Server-Metadaten |
+| `GET` / `PUT` | `/SchildiConnect/Preferences` | Persönliche Privatsphäre- & Radar-Einstellungen |
+| `GET` / `POST` | `/SchildiConnect/Messages/Inbox` · `/Messages` | Posteingang, Empfehlungen senden & Quick-Reactions |
+| `POST` / `GET` | `/SchildiConnect/Shares` · `/s/{code}` | Kurz-Links erstellen, auflösen & HTML-QR-Bridge |
+| `GET` / `POST` | `/SchildiConnect/Vote/Sessions` · `/v/{code}` | Filmabend-Abstimmungen, Votes, Swipes & Matches |
+| `GET` / `POST` | `/SchildiConnect/Desk/Issues` · `/Requests` · `/Announcements` | Problem-Meldungen, Medienwünsche & Server-Pinnwand |
+| `GET` / `POST` | `/SchildiConnect/Radar/Subscriptions` · `/Feed` | Neuheiten-Radar-Abos & gebündelter Benachrichtigungs-Feed |
+
+---
+
+## ⚙️ Konfiguration im Dashboard
+
+Unter **Plugins → SchildiConnect** lassen sich unter anderem die öffentliche Basis-URL (`PublicBaseUrl`) für QR-Links, Funktionsmodule (Nachrichten, Voting, Desk, Radar), Aufbewahrungsfristen sowie eine optionale Webhook/`ntfy`-URL festlegen.

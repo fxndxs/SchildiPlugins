@@ -84,7 +84,7 @@ public sealed class VoteAndDeskTests
         var cfg = new StaticConfigProvider(new PluginConfiguration());
         var dispatcher = new RecordingNotificationDispatcher();
 
-        var admin = TestFactories.CreateUser("Findus", isAdmin: true);
+        var admin = TestFactories.CreateUser("Alex", isAdmin: true);
         var lisa = TestFactories.CreateUser("Lisa");
         var movie = TestFactories.CreateMovie("Interstellar", 2014, tmdbId: "157336");
 

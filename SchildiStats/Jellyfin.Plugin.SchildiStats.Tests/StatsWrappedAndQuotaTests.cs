@@ -76,7 +76,7 @@ public sealed class StatsWrappedAndQuotaTests
         var time = new FakeStatsTime(new DateTimeOffset(2026, 12, 13, 22, 30, 0, TimeSpan.Zero));
         var cfg = new StaticStatsConfig(new PluginConfiguration());
 
-        var admin = MakeUser("Findus", admin: true);
+        var admin = MakeUser("Alex", admin: true);
         var kid = MakeUser("Max");
         var book = new Book { Id = Guid.NewGuid(), Name = "Dune", Genres = ["Sci-Fi"] };
 

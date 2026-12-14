@@ -1,9 +1,34 @@
-# SchildiSocial (Jellyfin 12.4 / .NET 10)
+# 💬 SchildiSocial
 
-Gemeinschafts- und Kuratierungs-Plugin für Jellyfin-Server (Nachfolger von `SchildiRating`, stabile GUID `8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20`, Route `/SchildiSocial/...`).
+[![Jellyfin](https://img.shields.io/badge/Jellyfin-12.4%2B-00A4DC?style=flat-square&logo=jellyfin&logoColor=white)](https://jellyfin.org)
+[![Version](https://img.shields.io/badge/Version-2.0.0-2EA043?style=flat-square)](../manifest.json)
+[![Route](https://img.shields.io/badge/API-%2FSchildiSocial-EC4899?style=flat-square)](#wichtige-endpunkte)
 
-## Module
-- **Reaktionen & Beliebtheit:** Geteilte native Favoriten, Likes/Dislikes, Batch-Abfragen (`GetUserDataBatch`) und Beliebtheits-Ranking inkl. gestreamter Stunden.
-- **Kommentare:** Benutzer-Kommentare mit Spoiler-Schutz und Server-Feed (`/Comments/Recent`).
-- **Szenen-Momente & Kaleidescape:** Persönliche & geteilte Lieblingsszenen, Heimkino-Demos (`/Moments/DemoReel`), Zitate, Hörbuch-Lesezeichen, **Post-Credits-Warnungen** sowie Kapitel-Umbenennungs-Overlays ohne Remuxing.
-- **SchildiBooks Buchclub-Zitate:** Geteilte Lieblingszitate pro Buch mit Kapitel-/Seitenangabe und Spoiler-Schutz.
+Gemeinschafts- und Kuratierungs-Plugin für Jellyfin-Server (GUID `8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20`).
+
+[← Zurück zur Übersicht](../README.md)
+
+---
+
+## ✨ Funktionen
+
+- **Geteilte Reaktionen & Beliebtheit:** Teilt native Jellyfin-Favoriten, Likes und optional Dislikes über Batch-Abfragen (`IUserDataManager.GetUserDataBatch`) und berechnet Server-Beliebtheit inkl. gestreamter Stunden.
+- **Spoiler-geschützte Kommentare:** Kommentare pro Film, Serie, Staffel, Album oder Buch inkl. Server-Aktivitätsfeed (`/Comments/Recent`).
+- **Szenen-Momente & Heimkino Demo-Reel:** Persönliche und geteilte Zeitstempel-Markierungen (`FavoriteScene`, `Quote`, `HomeTheaterDemo`, `PostCredits`, `AudiobookBookmark`) inkl. eigenem Demo-Reel-Endpunkt und **Post-Credits-Warnungen**.
+- **Kapitel-Namens-Overlays:** Benutzerfreundliche Kapitelnamen ohne Modifikation oder Remuxing der Mediendateien.
+- **Buchclub-Zitate:** Geteilte Lieblingszitate mit Kapitel-/Seitenangabe und Spoiler-Schutz für `SchildiBooks`.
+
+---
+
+## 🔌 Wichtige Endpunkte
+
+| Methode | Route | Beschreibung |
+| :--- | :--- | :--- |
+| `GET` | `/SchildiSocial/Info` | Plugin-Status, Limits & aktive Module |
+| `GET` / `PUT` | `/SchildiSocial/Preferences` | Persönliche Freigabe für Favoriten, Likes & Dislikes |
+| `GET` / `POST` | `/SchildiSocial/Items/{itemId}` · `/Items/Batch` | Reaktionen, Zähler & Kommentare abrufen |
+| `GET` | `/SchildiSocial/Items/Popular` | Beliebteste Titel auf dem Server inkl. gestreamter Stunden |
+| `POST` / `PUT` / `DELETE` | `/SchildiSocial/Items/{itemId}/Comments` · `/Comments/{id}` | Kommentare erstellen, bearbeiten & löschen |
+| `GET` / `POST` | `/SchildiSocial/Items/{itemId}/Moments` · `/Moments/DemoReel` | Szenen-Momente, Post-Credits & Heimkino Demo-Reel |
+| `PUT` | `/SchildiSocial/Items/{itemId}/Chapters` | Kapitel-Namens-Overlays verwalten |
+| `GET` / `POST` | `/SchildiSocial/Items/{itemId}/Quotes` | Buchclub-Zitate für `SchildiBooks` |

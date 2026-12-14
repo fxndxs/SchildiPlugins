@@ -39,7 +39,7 @@ public sealed class MessageAndBridgeTests
 
         var host = new Mock<IServerApplicationHost>();
         host.Setup(h => h.SystemId).Returns("srv-123");
-        host.Setup(h => h.FriendlyName).Returns("Findus Kino");
+        host.Setup(h => h.FriendlyName).Returns("Home Cinema");
 
         var msgService = new MessageService(users.Object, library.Object, host.Object, store, cfg, dispatcher, time);
         var userData = new Mock<IUserDataManager>();

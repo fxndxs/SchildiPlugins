@@ -50,7 +50,7 @@ public sealed class SocialAndMomentsTests
         using var prefsStore = new JsonSocialPreferencesStore(path);
         var cfg = new StaticSocialConfig(new PluginConfiguration());
 
-        var admin = MakeUser("Findus", admin: true);
+        var admin = MakeUser("Alex", admin: true);
         var lisa = MakeUser("Lisa");
         var movie = new Movie { Id = Guid.NewGuid(), Name = "Interstellar", ProductionYear = 2014, RunTimeTicks = TimeSpan.FromMinutes(169).Ticks };
         var book = new Book { Id = Guid.NewGuid(), Name = "Dune", ProductionYear = 1965 };
