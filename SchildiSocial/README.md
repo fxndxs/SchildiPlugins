@@ -3,7 +3,7 @@
 # SchildiSocial
 
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-12.4%2B-00A4DC?style=flat-square&logo=jellyfin&logoColor=white)](https://jellyfin.org)
-[![Version](https://img.shields.io/badge/Version-2.0.0-2EA043?style=flat-square)](../manifest.json)
+[![Version](https://img.shields.io/badge/Version-2.0.1-2EA043?style=flat-square)](../manifest.json)
 [![Route](https://img.shields.io/badge/API-%2FSchildiSocial-EC4899?style=flat-square)](#wichtige-endpunkte)
 
 Gemeinschafts- und Kuratierungs-Plugin für Jellyfin-Server (GUID `8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20`).
