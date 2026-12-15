@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiConnect/icon.png",
     "versions": [
       {
+        "version": "2.1.0.0",
+        "changelog": "Release v2.1.0: admins set the Seerr address once (plugin settings or the Schildi apps); /SchildiConnect/Info returns it as SeerrUrl so every Schildi app picks it up automatically.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildiconnect-v2.1.0/SchildiConnect_2.1.0.0.zip",
+        "checksum": "412e55cb699459764d974d63228b0b01",
+        "timestamp": "2026-12-15T19:39:41Z"
+      },
+      {
         "version": "2.0.0.0",
         "changelog": "Release v2.0.0: unified SchildiConnect hub with direct recommendations & quick reactions, privacy-preserving QR share & vote bridges, movie-night voting & match finder, playback issue reports, media requests with ItemAdded auto-fulfillment, admin announcements, and bundled release radar alerts.",
         "targetAbi": "12.4.0.0",
