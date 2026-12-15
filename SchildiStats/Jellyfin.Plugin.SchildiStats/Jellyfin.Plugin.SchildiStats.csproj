@@ -15,6 +15,8 @@
   <ItemGroup>
     <PackageReference Include="Jellyfin.Controller" Version="$(JellyfinPackageVersion)" ExcludeAssets="runtime" />
     <PackageReference Include="Jellyfin.Model" Version="$(JellyfinPackageVersion)" ExcludeAssets="runtime" />
+    <!-- Nur zum Kompilieren: Jellyfin bringt SQLite (EF Core) selbst mit, das Paket enthält weiter nur unsere DLL. -->
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.0" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>

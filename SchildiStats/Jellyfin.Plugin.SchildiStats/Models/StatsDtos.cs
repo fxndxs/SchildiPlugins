@@ -250,3 +250,16 @@ public sealed class StatsOperationResult<T>
     /// <summary>Creates 404 NotFound result.</summary>
     public static StatsOperationResult<T> NotFound(string error) => new(StatsOperationStatus.NotFound, default, error);
 }
+
+/// <summary>Result of the one-time import from the Playback Reporting plugin.</summary>
+public sealed class PlaybackReportingImportResultDto
+{
+    /// <summary>Gets or sets the number of rows found in the Playback Reporting database.</summary>
+    public int Rows { get; set; }
+
+    /// <summary>Gets or sets the number of sessions newly taken over.</summary>
+    public int Imported { get; set; }
+
+    /// <summary>Gets or sets an error message when nothing could be read.</summary>
+    public string? Error { get; set; }
+}

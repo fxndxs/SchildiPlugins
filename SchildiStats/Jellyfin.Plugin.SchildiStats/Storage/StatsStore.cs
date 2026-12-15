@@ -9,6 +9,14 @@ public interface IStatsStore
     /// <summary>Records a completed playback or reading session (also updating daily buckets if requested).</summary>
     Task AddSessionAsync(StatsSessionRecord session, bool alsoAddDailyDelta, CancellationToken ct);
 
+    /// <summary>
+    /// Adds backfilled sessions (with their daily buckets) in one write. Takes nothing at or after a user's
+    /// first live-tracked session and nothing up to what an earlier import already took, so imported and
+    /// live time are never counted twice, even after old sessions were pruned.
+    /// </summary>
+    /// <returns>The number of sessions actually added.</returns>
+    Task<int> ImportSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct);
+
     /// <summary>Gets daily buckets for a user (or all users when null) within date bounds.</summary>
     Task<IReadOnlyList<DailyBucketRecord>> GetDailyBucketsAsync(Guid? userId, DateOnly from, DateOnly to, CancellationToken ct);
 
@@ -63,6 +71,33 @@ public sealed class JsonStatsStore : IStatsStore, IDisposable
             }
 
             return (true, true);
+        }, ct);
+
+    /// <inheritdoc />
+    public Task<int> ImportSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct) =>
+        _file.UpdateAsync(s =>
+        {
+            var firstLive = s.Sessions.Where(x => !x.IsBackfilled)
+                .GroupBy(x => x.UserId)
+                .ToDictionary(g => g.Key, g => g.Min(x => x.StartedAtUtc));
+            var through = new Dictionary<Guid, DateTimeOffset>(s.BackfilledThrough);
+            var added = 0;
+            foreach (var session in sessions)
+            {
+                if (firstLive.TryGetValue(session.UserId, out var cutoff) && session.StartedAtUtc >= cutoff) continue;
+                if (s.BackfilledThrough.TryGetValue(session.UserId, out var done) && session.StartedAtUtc <= done) continue;
+                if (!through.TryGetValue(session.UserId, out var max) || session.StartedAtUtc > max) through[session.UserId] = session.StartedAtUtc;
+                s.Sessions.Add(session);
+                var dateKey = DateOnly.FromDateTime(session.EndedAtUtc.UtcDateTime).ToString("yyyy-MM-dd");
+                UpsertBucket(s, session.UserId, dateKey, session.ItemType, session.ActiveSeconds, 1);
+                added++;
+            }
+
+            // Every import sees the whole source, so a live-tracked user is complete after one run. Closing
+            // them for good keeps pruning (which moves their first live session later) from reopening a gap.
+            foreach (var userId in firstLive.Keys) through[userId] = DateTimeOffset.MaxValue;
+            s.BackfilledThrough = through;
+            return (added, true);
         }, ct);
 
     /// <inheritdoc />
@@ -140,5 +175,8 @@ public sealed class JsonStatsStore : IStatsStore, IDisposable
         public List<DailyBucketRecord> DailyBuckets { get; set; } = [];
         public List<StatsSessionRecord> Sessions { get; set; } = [];
         public List<UserStatsPreferencesRecord> Preferences { get; set; } = [];
+
+        /// <summary>Per user: newest Playback Reporting start already imported (MaxValue = never again).</summary>
+        public Dictionary<Guid, DateTimeOffset> BackfilledThrough { get; set; } = [];
     }
 }

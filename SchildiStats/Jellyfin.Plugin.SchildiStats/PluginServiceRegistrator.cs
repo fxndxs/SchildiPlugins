@@ -25,5 +25,6 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<IStatsReportService, StatsReportService>();
         serviceCollection.AddSingleton<IWrappedService, WrappedService>();
         serviceCollection.AddSingleton<IQuotaService, QuotaService>();
+        serviceCollection.AddSingleton<PlaybackReportingImporter>();
     }
 }

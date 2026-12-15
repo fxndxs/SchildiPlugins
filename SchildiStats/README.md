@@ -32,4 +32,5 @@ Statistik-, Bildschirmzeit-, Lesezeit- und Wrapped-Plugin für Jellyfin-Server (
 | `POST` | `/SchildiStats/ReadingSession` | E-Book-Lesezeit aus `SchildiBooks` melden |
 | `GET` | `/SchildiStats/Wrapped` | Jahres- oder Monatsrückblick generieren |
 | `GET` | `/SchildiStats/Leaderboard` | Freiwillige Server-Bestenliste |
+| `POST` | `/SchildiStats/Import/PlaybackReporting` | Admin: Verlauf aus dem offiziellen Playback-Reporting-Plugin übernehmen (Knopf in den Plugin-Einstellungen, wiederholbar ohne Doppelzählung) |
 | `GET` / `PUT` / `POST` | `/SchildiStats/Quota` · `/Quotas/{userId}` · `/Bonus` | Tageskontingente prüfen, setzen & Bonusminuten vergeben |

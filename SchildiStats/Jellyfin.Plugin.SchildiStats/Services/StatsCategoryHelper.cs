@@ -12,7 +12,13 @@ internal static class StatsCategoryHelper
 {
     public static bool IsAdmin(User user) => user.HasPermission(PermissionKind.IsAdministrator);
 
-    public static string ClassifyKind(BaseItem item) => item.GetBaseItemKind() switch
+    public static string ClassifyKind(BaseItem item) => ClassifyKind(item.GetBaseItemKind());
+
+    /// <summary>Same classification for a type name as other plugins store it (e.g. Playback Reporting).</summary>
+    public static string ClassifyKind(string kind) =>
+        Enum.TryParse<BaseItemKind>(kind, ignoreCase: true, out var parsed) ? ClassifyKind(parsed) : "Other";
+
+    public static string ClassifyKind(BaseItemKind kind) => kind switch
     {
         BaseItemKind.Movie => "Movie",
         BaseItemKind.Episode => "Episode",

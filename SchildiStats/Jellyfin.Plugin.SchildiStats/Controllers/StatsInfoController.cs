@@ -18,13 +18,27 @@ public sealed class StatsInfoController : ControllerBase
     private readonly IStatsReportService _service;
     private readonly IAuthorizationContext _auth;
     private readonly IUserManager _users;
+    private readonly PlaybackReportingImporter _importer;
 
     /// <summary>Initializes a new instance of <see cref="StatsInfoController"/>.</summary>
-    public StatsInfoController(IStatsReportService service, IAuthorizationContext auth, IUserManager users)
+    public StatsInfoController(IStatsReportService service, IAuthorizationContext auth, IUserManager users, PlaybackReportingImporter importer)
     {
         _service = service;
         _auth = auth;
         _users = users;
+        _importer = importer;
+    }
+
+    /// <summary>Admin: takes over watch history from the official Playback Reporting plugin (safe to run again).</summary>
+    [HttpPost("Import/PlaybackReporting")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PlaybackReportingImportResultDto>> ImportPlaybackReporting(CancellationToken ct = default)
+    {
+        var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
+        if (user is null) return Unauthorized();
+        if (!StatsCategoryHelper.IsAdmin(user)) return StatusCode(StatusCodes.Status403Forbidden);
+        return Ok(await _importer.ImportAsync(ct).ConfigureAwait(false));
     }
 
     /// <summary>Gets SchildiStats capabilities and module flags.</summary>
