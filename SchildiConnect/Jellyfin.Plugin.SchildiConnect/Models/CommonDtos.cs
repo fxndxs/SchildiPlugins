@@ -18,6 +18,9 @@ public sealed class ConnectPluginInfoDto
     /// <summary>Gets or sets the optional public base URL configured by the admin.</summary>
     public string? PublicBaseUrl { get; set; }
 
+    /// <summary>Gets or sets the optional Seerr address configured by the admin.</summary>
+    public string? SeerrUrl { get; set; }
+
     /// <summary>Gets or sets whether direct recommendations are enabled.</summary>
     public bool DirectMessagesEnabled { get; set; }
 

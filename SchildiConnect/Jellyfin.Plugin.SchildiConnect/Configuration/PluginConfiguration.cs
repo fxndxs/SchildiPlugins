@@ -37,6 +37,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the optional external public base URL used for share &amp; vote links.</summary>
     public string PublicBaseUrl { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets the optional Seerr address; Schildi apps pick it up via <c>/SchildiConnect/Info</c> so nobody has to type it.</summary>
+    public string SeerrUrl { get; set; } = string.Empty;
+
     /// <summary>Gets or sets an optional server-wide webhook/ntfy URL for release radar alerts.</summary>
     public string RadarWebhookUrl { get; set; } = string.Empty;
 
@@ -65,9 +68,14 @@ public class PluginConfiguration : BasePluginConfiguration
     public int GetEffectiveRetentionDays() => Math.Clamp(RetentionDays, 7, 365);
 
     /// <summary>Returns the normalized public base URL without trailing slash, or null if invalid/empty.</summary>
-    public string? GetNormalizedPublicBaseUrl()
+    public string? GetNormalizedPublicBaseUrl() => NormalizeHttpUrl(PublicBaseUrl);
+
+    /// <summary>Returns the normalized Seerr URL without trailing slash, or null if invalid/empty.</summary>
+    public string? GetNormalizedSeerrUrl() => NormalizeHttpUrl(SeerrUrl);
+
+    private static string? NormalizeHttpUrl(string? value)
     {
-        var trimmed = (PublicBaseUrl ?? string.Empty).Trim().TrimEnd('/');
+        var trimmed = (value ?? string.Empty).Trim().TrimEnd('/');
         if (string.IsNullOrEmpty(trimmed))
         {
             return null;

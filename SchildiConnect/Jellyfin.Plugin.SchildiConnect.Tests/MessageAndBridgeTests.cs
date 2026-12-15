@@ -93,4 +93,14 @@ public sealed class MessageAndBridgeTests
         Assert.DoesNotContain("Interstellar", html.Content);
         Assert.DoesNotContain("Geheimer Tipp", html.Content);
     }
+
+    [Theory]
+    [InlineData(" https://seerr.example.com/ ", "https://seerr.example.com")]
+    [InlineData("http://192.168.1.5:5055", "http://192.168.1.5:5055")]
+    [InlineData("seerr.example.com", null)]
+    [InlineData("", null)]
+    public void SeerrUrl_IsNormalizedForTheApps(string configured, string? expected)
+    {
+        Assert.Equal(expected, new PluginConfiguration { SeerrUrl = configured }.GetNormalizedSeerrUrl());
+    }
 }

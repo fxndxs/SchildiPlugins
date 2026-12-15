@@ -47,6 +47,11 @@
                         <input is="emby-input" type="url" id="PublicBaseUrl" placeholder="https://jellyfin.example.com" />
                     </div>
                     <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="SeerrUrl">Seerr URL (optional)</label>
+                        <input is="emby-input" type="url" id="SeerrUrl" placeholder="https://seerr.example.com" />
+                        <div class="fieldDescription">Schildi apps use this address for requests automatically; users only sign in with their Jellyfin account.</div>
+                    </div>
+                    <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="RadarWebhookUrl">Release Radar Webhook / ntfy URL (optional)</label>
                         <input is="emby-input" type="url" id="RadarWebhookUrl" placeholder="https://ntfy.sh/my-jellyfin-topic" />
                     </div>
@@ -87,6 +92,7 @@
                     ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
                         checks.forEach(function (k) { page.querySelector("#" + k).checked = cfg[k] !== false; });
                         page.querySelector("#PublicBaseUrl").value = cfg.PublicBaseUrl || "";
+                        page.querySelector("#SeerrUrl").value = cfg.SeerrUrl || "";
                         page.querySelector("#RadarWebhookUrl").value = cfg.RadarWebhookUrl || "";
                         page.querySelector("#MaxMessageLength").value = cfg.MaxMessageLength || 500;
                         page.querySelector("#MaxRecipientsPerSend").value = cfg.MaxRecipientsPerSend || 10;
@@ -101,6 +107,7 @@
                     ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
                         checks.forEach(function (k) { cfg[k] = page.querySelector("#" + k).checked; });
                         cfg.PublicBaseUrl = page.querySelector("#PublicBaseUrl").value.trim();
+                        cfg.SeerrUrl = page.querySelector("#SeerrUrl").value.trim();
                         cfg.RadarWebhookUrl = page.querySelector("#RadarWebhookUrl").value.trim();
                         cfg.MaxMessageLength = parseInt(page.querySelector("#MaxMessageLength").value, 10) || 500;
                         cfg.MaxRecipientsPerSend = parseInt(page.querySelector("#MaxRecipientsPerSend").value, 10) || 10;

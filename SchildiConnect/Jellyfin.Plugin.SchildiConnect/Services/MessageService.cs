@@ -116,6 +116,7 @@ public sealed class MessageService : IMessageService
             ServerId = _serverHost.SystemId ?? string.Empty,
             ServerName = _serverHost.FriendlyName ?? "Jellyfin",
             PublicBaseUrl = cfg.GetNormalizedPublicBaseUrl(),
+            SeerrUrl = cfg.GetNormalizedSeerrUrl(),
             DirectMessagesEnabled = cfg.EnableDirectMessages,
             ShareLinksEnabled = cfg.EnableShareLinks,
             VotingEnabled = cfg.EnableVoting,

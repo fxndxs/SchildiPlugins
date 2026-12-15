@@ -142,4 +142,45 @@ public sealed class SocialAndMomentsTests
         var quotes = await moments.GetBookQuotesAsync(admin, book.Id, CancellationToken.None);
         Assert.Single(quotes.Value!);
     }
+
+    [Fact]
+    public async Task CommentsOfTheFormerSchildiRatingPlugin_AreImportedOnce()
+    {
+        // Jellyfin legt Plugin-Daten unter plugins/<Assembly-Name> ab – die alten Kommentare liegen nebenan.
+        var root = Path.Combine(Path.GetTempPath(), $"schildi-legacy-{Guid.NewGuid():N}");
+        var legacyDir = Path.Combine(root, "Jellyfin.Plugin.SchildiRating");
+        Directory.CreateDirectory(legacyDir);
+        try
+        {
+            var item = Guid.NewGuid();
+            var oldId = Guid.NewGuid();
+            await File.WriteAllTextAsync(Path.Combine(legacyDir, "comments.json"), $$"""
+                [{ "id": "{{oldId}}", "itemId": "{{item}}", "userId": "{{Guid.NewGuid()}}",
+                   "text": "Alter Kommentar", "isSpoiler": false, "createdAtUtc": "2026-12-01T20:00:00+00:00" }]
+                """);
+            var path = new FixedPath(Path.Combine(root, "Jellyfin.Plugin.SchildiSocial"));
+
+            using (var store = new JsonCommentStore(path))
+            {
+                await store.AddAsync(new CommentRecord { Id = Guid.NewGuid(), ItemId = item, Text = "Neu", CreatedAtUtc = DateTimeOffset.UtcNow }, CancellationToken.None);
+                var all = await store.GetByItemIdAsync(item, newestFirst: false, CancellationToken.None);
+                Assert.Equal(["Alter Kommentar", "Neu"], all.Select(c => c.Text));
+            }
+
+            // Zweiter Start: nichts doppelt, auch wenn die alte Datei noch da ist.
+            using (var store = new JsonCommentStore(path))
+            {
+                Assert.Equal(2, (await store.GetByItemIdAsync(item, newestFirst: false, CancellationToken.None)).Count);
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private sealed class FixedPath(string dir) : IPluginDataPathProvider
+    {
+        public string DataDirectoryPath => dir;
+    }
 }

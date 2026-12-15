@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Jellyfin.Plugin.SchildiSocial.Storage;
 
 /// <summary>Persistence for item comments.</summary>
@@ -30,7 +32,37 @@ public sealed class JsonCommentStore : ICommentStore, IDisposable
     /// <summary>Initializes a new instance of <see cref="JsonCommentStore"/>.</summary>
     public JsonCommentStore(IPluginDataPathProvider pathProvider)
     {
-        _file = new AtomicJsonFile<CommentsFileState>(pathProvider, "comments.json");
+        var dataDir = pathProvider.DataDirectoryPath;
+        _file = new AtomicJsonFile<CommentsFileState>(pathProvider, "comments.json", s => ImportLegacyComments(s, dataDir));
+    }
+
+    /// <summary>
+    /// SchildiSocial 2.0 replaced SchildiRating under the same plugin GUID, but Jellyfin keys a plugin's
+    /// data folder by assembly name: the old comments stayed in <c>plugins/Jellyfin.Plugin.SchildiRating</c>
+    /// and nobody saw them anymore. Merge them in once (by comment ID); the old file stays untouched.
+    /// </summary>
+    private static bool ImportLegacyComments(CommentsFileState state, string dataDir)
+    {
+        if (state.LegacyImported) return false;
+        var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(dataDir));
+        var legacyFile = parent is null ? null : Path.Combine(parent, "Jellyfin.Plugin.SchildiRating", "comments.json");
+        if (legacyFile is not null && File.Exists(legacyFile))
+        {
+            try
+            {
+                var legacy = JsonSerializer.Deserialize<List<CommentRecord>>(
+                    File.ReadAllText(legacyFile), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
+                var known = state.Comments.Select(c => c.Id).ToHashSet();
+                state.Comments.AddRange(legacy.Where(c => c.Id != Guid.Empty && known.Add(c.Id)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                return false; // ponytail: next server start tries again
+            }
+        }
+
+        state.LegacyImported = true;
+        return true;
     }
 
     /// <inheritdoc />
@@ -89,5 +121,8 @@ public sealed class JsonCommentStore : ICommentStore, IDisposable
     private sealed class CommentsFileState
     {
         public List<CommentRecord> Comments { get; set; } = [];
+
+        /// <summary>Gets or sets whether the former SchildiRating comments were merged in.</summary>
+        public bool LegacyImported { get; set; }
     }
 }

@@ -38,4 +38,4 @@ Einheitlicher Kommunikations- und Interaktions-Hub für Jellyfin-Server (GUID `9
 
 ## ⚙️ Konfiguration im Dashboard
 
-Unter **Plugins → SchildiConnect** lassen sich unter anderem die öffentliche Basis-URL (`PublicBaseUrl`) für QR-Links, Funktionsmodule (Nachrichten, Voting, Desk, Radar), Aufbewahrungsfristen sowie eine optionale Webhook/`ntfy`-URL festlegen.
+Unter **Plugins → SchildiConnect** lassen sich unter anderem die öffentliche Basis-URL (`PublicBaseUrl`) für QR-Links, die Seerr-Adresse (`SeerrUrl`, die Schildi-Apps übernehmen sie automatisch aus `/Info`), Funktionsmodule (Nachrichten, Voting, Desk, Radar), Aufbewahrungsfristen sowie eine optionale Webhook/`ntfy`-URL festlegen.
