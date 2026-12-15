@@ -1,4 +1,6 @@
-# 💬 SchildiSocial
+<img src="icon.png" width="72" height="72" align="right" alt="SchildiSocial Icon" />
+
+# SchildiSocial
 
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-12.4%2B-00A4DC?style=flat-square&logo=jellyfin&logoColor=white)](https://jellyfin.org)
 [![Version](https://img.shields.io/badge/Version-2.0.0-2EA043?style=flat-square)](../manifest.json)

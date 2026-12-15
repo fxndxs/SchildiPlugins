@@ -12,6 +12,8 @@ description: >
   highlights sync with Markdown export, and cross-Apple-ID profile namespace sync (/SchildiLibrary/...).
 owner: "fxndxs"
 category: "General"
+imageUrl: "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiLibrary/icon.png"
+imagePath: "icon.png"
 artifacts:
 - "Jellyfin.Plugin.SchildiLibrary.dll"
 changelog: >

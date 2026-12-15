@@ -37,10 +37,10 @@ Alle vier Plugins werden über **ein einziges Jellyfin-Plugin-Repository** ausge
 
 | Säule | Version | API-Route | Schwerpunkte | Details |
 | :--- | :---: | :--- | :--- | :---: |
-| 📡 **SchildiConnect** | `2.0.0` | `/SchildiConnect/...` | Direkte Medien-Empfehlungen (+ Quick-Reactions), Kurz-Links & QR-Bridges, Filmabend-Abstimmung & Match-Finder, Problem melden, Mini-Wünsche, Admin-Pinnwand & Neuheiten-Radar | [Doku →](SchildiConnect/README.md) |
-| 💬 **SchildiSocial** | `2.0.0` | `/SchildiSocial/...` | Geteilte native Favoriten/Likes, Server-Beliebtheit (inkl. gestreamter Stunden), Spoiler-Kommentare, Szenen-Momente & Heimkino-Demo-Reel, Post-Credits-Warnung, Kapitel-Overlays & Buchclub-Zitate | [Doku →](SchildiSocial/README.md) |
-| 📊 **SchildiStats** | `2.0.0` | `/SchildiStats/...` | Live-Bildschirmzeit (`ISessionManager`), `SchildiBooks`-Lesezeit, Jahres-/Monats-**Wrapped**, Serien-Streaks, freiwillige Opt-in-Bestenliste & optionale Tages-Zeitkontingente | [Doku →](SchildiStats/README.md) |
-| 📚 **SchildiLibrary** | `1.0.0` | `/SchildiLibrary/...` | Eigene Watchlist („Später schauen“ + Auto-Entfernen), synchronisierte & teilbare In-Universum-Timelines (auch Apple TV), kollaborative & dynamische Smart-Listen, Buch-Highlight-CRDT-Sync (+ Markdown-Export) & Profil-Sync | [Doku →](SchildiLibrary/README.md) |
+| <img src="SchildiConnect/icon.png" width="24" height="24" alt="SchildiConnect" valign="middle" /> **SchildiConnect** | `2.0.0` | `/SchildiConnect/...` | Direkte Medien-Empfehlungen (+ Quick-Reactions), Kurz-Links & QR-Bridges, Filmabend-Abstimmung & Match-Finder, Problem melden, Mini-Wünsche, Admin-Pinnwand & Neuheiten-Radar | [Doku →](SchildiConnect/README.md) |
+| <img src="SchildiSocial/icon.png" width="24" height="24" alt="SchildiSocial" valign="middle" /> **SchildiSocial** | `2.0.0` | `/SchildiSocial/...` | Geteilte native Favoriten/Likes, Server-Beliebtheit (inkl. gestreamter Stunden), Spoiler-Kommentare, Szenen-Momente & Heimkino-Demo-Reel, Post-Credits-Warnung, Kapitel-Overlays & Buchclub-Zitate | [Doku →](SchildiSocial/README.md) |
+| <img src="SchildiStats/icon.png" width="24" height="24" alt="SchildiStats" valign="middle" /> **SchildiStats** | `2.0.0` | `/SchildiStats/...` | Live-Bildschirmzeit (`ISessionManager`), `SchildiBooks`-Lesezeit, Jahres-/Monats-**Wrapped**, Serien-Streaks, freiwillige Opt-in-Bestenliste & optionale Tages-Zeitkontingente | [Doku →](SchildiStats/README.md) |
+| <img src="SchildiLibrary/icon.png" width="24" height="24" alt="SchildiLibrary" valign="middle" /> **SchildiLibrary** | `1.0.0` | `/SchildiLibrary/...` | Eigene Watchlist („Später schauen“ + Auto-Entfernen), synchronisierte & teilbare In-Universum-Timelines (auch Apple TV), kollaborative & dynamische Smart-Listen, Buch-Highlight-CRDT-Sync (+ Markdown-Export) & Profil-Sync | [Doku →](SchildiLibrary/README.md) |
 
 ---
 

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="t d">
+  <title id="t">SchildiConnect Plugin-Icon – Geometrie-Schildkröte</title>
+  <desc id="d">Apple-native Geometrie-Schildkröte für das Jellyfin-Plugin SchildiConnect (Empfehlungen, QR-Links, Filmabend &amp; Radar). 100 % reine Vektor-Pfade ohne Blur/Masken, direkt editierbar.</desc>
+
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="512" y1="0" x2="512" y2="1024">
+      <stop offset="0%" stop-color="#0BA6C7"/>
+      <stop offset="100%" stop-color="#056A8A"/>
+    </linearGradient>
+    <linearGradient id="fg" gradientUnits="userSpaceOnUse" x1="512" y1="242" x2="512" y2="758">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#EDF9FC"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 1. Hintergrund -->
+  <g id="hintergrund">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+  </g>
+
+  <!-- 2. Geometrie-Schildkröte (4 saubere Vektor-Ebenen) -->
+  <g id="schildkroete" transform="translate(512 512) scale(0.99) translate(-512 -512) translate(8 14)">
+    <!-- Ebene A: Schwanz & entfernte Beine -->
+    <g id="gliedmassen-hinten" fill="url(#fg)" opacity="0.64">
+      <path id="schwanz" d="M 138 622 L 98 622 C 90 622, 86 614, 90 606 C 98 580, 118 564, 140 558 C 138 580, 138 602, 138 622 Z"/>
+      <path id="bein-hinten-rechts" d="M 190 644 L 254 644 L 250 716 C 248 732, 236 742, 218 742 L 208 742 C 190 742, 178 730, 180 712 Z"/>
+      <path id="bein-vorne-rechts" d="M 464 644 L 528 644 L 538 712 C 542 730, 530 742, 512 742 L 500 742 C 484 742, 472 732, 468 716 Z"/>
+    </g>
+
+    <!-- Ebene B: Nahe Beine, Hals & Kopf mit gestanztem Auge -->
+    <g id="kopf-und-beine" fill="url(#fg)">
+      <path id="bein-hinten-links" d="M 272 644 L 352 644 L 352 726 C 352 746, 338 758, 318 758 L 306 758 C 286 758, 272 746, 272 726 Z"/>
+      <path id="bein-vorne-links" d="M 546 644 L 626 644 L 642 720 C 646 742, 632 758, 610 758 L 596 758 C 576 758, 562 746, 556 726 Z"/>
+      <path id="kopf" fill-rule="evenodd" d="M 674 600 C 674 524, 680 456, 704 402 C 722 362, 758 338, 804 338 C 860 338, 902 378, 902 430 C 902 480, 862 518, 808 518 C 780 518, 764 532, 756 562 C 748 592, 738 624, 712 624 L 694 624 C 682 624, 674 614, 674 600 Z M 797.0 406.0 A 19.0 19.0 0 1 0 835.0 406.0 A 19.0 19.0 0 1 0 797.0 406.0 Z"/>
+    </g>
+
+    <!-- Ebene C: Äußerer Panzer-Bogen (2-Ton-Architektur) -->
+    <g id="panzer-aussen" fill="url(#fg)" opacity="0.80">
+      <path d="M 158 594 C 158 370, 266 242, 406 242 C 546 242, 654 370, 654 594 L 606 594 C 606 396, 530 290, 406 290 C 282 290, 206 396, 206 594 Z"/>
+    </g>
+
+    <!-- Ebene D: Zentrale Panzerkuppel + Saum mit ausgestanztem Plugin-Emblem -->
+    <g id="panzer-mitte" fill="url(#fg)">
+      <path fill-rule="evenodd" d="M 158 594 C 158 612, 172 624, 190 624 L 622 624 C 640 624, 654 612, 654 594 L 606 594 C 606 396, 530 290, 406 290 C 282 290, 206 396, 206 594 Z M 291 436 L 495 366 C 509 361, 521 373, 515 387 L 443 554 C 437 568, 419 567, 414 553 L 389 488 L 455 426 C 460 421, 456 412, 449 416 L 373 470 L 292 455 C 278 452, 278 440, 291 436 Z"/>
+    </g>
+  </g>
+</svg>

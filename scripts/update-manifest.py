@@ -97,6 +97,8 @@ def cmd_write_meta(args: argparse.Namespace) -> None:
         "autoUpdate": bool(args.auto_update),
         "assemblies": cfg.get("artifacts", [f"Jellyfin.Plugin.{cfg['name']}.dll"]),
     }
+    if cfg.get("imagePath"):
+        meta["imagePath"] = cfg["imagePath"]
 
     with open(args.output, "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
@@ -134,6 +136,9 @@ def cmd_update_manifest(args: argparse.Namespace) -> None:
         entry["overview"] = cfg["overview"]
         entry["owner"] = owner
         entry["category"] = cfg.get("category", "General")
+
+    if cfg.get("imageUrl"):
+        entry["imageUrl"] = cfg["imageUrl"]
 
     new_version = {
         "version": version,

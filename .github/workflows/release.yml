@@ -156,6 +156,9 @@ jobs:
             mkdir -p "$STAGE_DIR"
 
             cp "$DLL_PATH" "$STAGE_DIR/"
+            if [[ -f "${PLUGIN_NAME}/icon.png" ]]; then
+              cp "${PLUGIN_NAME}/icon.png" "$STAGE_DIR/"
+            fi
             python3 scripts/update-manifest.py write-meta \
               --build-yaml "$BUILD_YAML" \
               --output "$STAGE_DIR/meta.json" \

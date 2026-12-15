@@ -12,6 +12,8 @@ description: >
   leaderboards, and optional per-user daily time quotas with admin bonus grants (/SchildiStats/...).
 owner: "fxndxs"
 category: "General"
+imageUrl: "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiStats/icon.png"
+imagePath: "icon.png"
 artifacts:
 - "Jellyfin.Plugin.SchildiStats.dll"
 changelog: >

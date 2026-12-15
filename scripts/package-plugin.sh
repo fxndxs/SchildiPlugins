@@ -43,6 +43,9 @@ package_one() {
     mkdir -p "$PLUGIN_DIR"
 
     cp "$PLUGIN_ROOT/Jellyfin.Plugin.${PLUGIN_NAME}/bin/Release/${FRAMEWORK}/Jellyfin.Plugin.${PLUGIN_NAME}.dll" "$PLUGIN_DIR/"
+    if [[ -f "$PLUGIN_ROOT/icon.png" ]]; then
+        cp "$PLUGIN_ROOT/icon.png" "$PLUGIN_DIR/"
+    fi
 
     python3 "$REPO_ROOT/scripts/update-manifest.py" write-meta \
         --build-yaml "$BUILD_YAML" \
