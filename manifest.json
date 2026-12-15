@@ -63,6 +63,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiStats/icon.png",
     "versions": [
       {
+        "version": "2.1.0.0",
+        "changelog": "Release v2.1.0: admins can import watch history from the official Playback Reporting plugin (button in the plugin settings, POST /SchildiStats/Import/PlaybackReporting). Time already tracked live is never counted twice and the import is safe to run again.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildistats-v2.1.0/SchildiStats_2.1.0.0.zip",
+        "checksum": "9b8cb58540d03437230a372092d71bd7",
+        "timestamp": "2026-12-15T19:41:54Z"
+      },
+      {
         "version": "2.0.0.0",
         "changelog": "Release v2.0.0: modular SchildiStats suite with live ISessionManager screen time tracking, SchildiBooks reading time, yearly/monthly Wrapped recaps, streaks, opt-in server leaderboard, and optional daily per-user time quotas with admin bonus grants.",
         "targetAbi": "12.4.0.0",
