@@ -36,6 +36,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiSocial/icon.png",
     "versions": [
       {
+        "version": "2.0.1.0",
+        "changelog": "Release v2.0.1: comments written with the former SchildiRating plugin are imported once, so older comments are visible again.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildisocial-v2.0.1/SchildiSocial_2.0.1.0.zip",
+        "checksum": "ec7721d3edae1c21460813e5f32f3819",
+        "timestamp": "2026-12-15T19:40:48Z"
+      },
+      {
         "version": "2.0.0.0",
         "changelog": "Release v2.0.0: modular SchildiSocial suite with shared favorites/likes, server popularity (with streamed hours), spoiler-safe comments, scene moments (favorite scenes, home-theater demo reel, post-credits alerts), chapter name overlays, and SchildiBooks book-club quotes.",
         "targetAbi": "12.4.0.0",
