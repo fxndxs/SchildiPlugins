@@ -32,6 +32,7 @@ Einheitlicher Kommunikations- und Interaktions-Hub für Jellyfin-Server (GUID `9
 | `POST` / `GET` | `/SchildiConnect/Shares` · `/s/{code}` | Kurz-Links erstellen, auflösen & HTML-QR-Bridge |
 | `GET` / `POST` | `/SchildiConnect/Vote/Sessions` · `/v/{code}` | Filmabend-Abstimmungen, Votes, Swipes & Matches |
 | `GET` / `POST` | `/SchildiConnect/Desk/Issues` · `/Requests` · `/Announcements` | Problem-Meldungen, Medienwünsche & Server-Pinnwand |
+| `DELETE` | `/SchildiConnect/Desk/Requests/{id}` | Wunsch zurückziehen (eigene; Admins jeden) |
 | `GET` / `POST` | `/SchildiConnect/Radar/Subscriptions` · `/Feed` | Neuheiten-Radar-Abos & gebündelter Benachrichtigungs-Feed |
 
 ---

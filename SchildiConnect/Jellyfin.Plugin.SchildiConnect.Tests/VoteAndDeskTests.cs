@@ -137,6 +137,13 @@ public sealed class VoteAndDeskTests
         Assert.Equal("Available", listReqs.Value![0].Status);
         Assert.Equal(movie.Id, listReqs.Value[0].FulfilledItemId);
 
+        // Withdraw: only the requester (or an admin) may remove a request
+        var wish = await svc.CreateMediaRequestAsync(admin, new CreateMediaRequestRequest { Title = "Dune", MediaType = "Movie" }, CancellationToken.None);
+        Assert.Equal(ConnectOperationStatus.NotFound, (await svc.DeleteMediaRequestAsync(lisa, wish.Value!.Id, CancellationToken.None)).Status);
+        Assert.Equal(ConnectOperationStatus.Ok, (await svc.DeleteMediaRequestAsync(lisa, req.Value.Id, CancellationToken.None)).Status);
+        Assert.Empty((await svc.GetMediaRequestsAsync(lisa, CancellationToken.None)).Value!);
+        Assert.Equal(ConnectOperationStatus.Ok, (await svc.DeleteMediaRequestAsync(admin, wish.Value.Id, CancellationToken.None)).Status);
+
         // Admin announcement + dismiss
         var ann = await svc.CreateAnnouncementAsync(admin, new CreateAnnouncementRequest
         {

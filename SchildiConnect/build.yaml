@@ -17,5 +17,5 @@ imagePath: "icon.png"
 artifacts:
 - "Jellyfin.Plugin.SchildiConnect.dll"
 changelog: >
-  Release v2.1.0: admins set the Seerr address once (plugin settings or the Schildi apps);
-  /SchildiConnect/Info returns it as SeerrUrl so every Schildi app picks it up automatically.
+  Release v2.2.0: users can withdraw their own media requests (DELETE /SchildiConnect/Desk/Requests/{id});
+  admins can remove any request. Someone else's request reads as not found.

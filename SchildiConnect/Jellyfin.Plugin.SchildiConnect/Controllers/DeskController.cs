@@ -87,6 +87,16 @@ public sealed class DeskController : ControllerBase
         return ControllerAuthHelper.ToActionResult(this, await _service.UpdateMediaRequestAsync(user, requestId, request, ct).ConfigureAwait(false));
     }
 
+    /// <summary>Withdraws a media request (own for standard users, any for admins).</summary>
+    [HttpDelete("Requests/{requestId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteRequest([FromRoute] Guid requestId, CancellationToken ct = default)
+    {
+        var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
+        if (user is null) return Unauthorized();
+        return ControllerAuthHelper.ToNoContentResult(this, await _service.DeleteMediaRequestAsync(user, requestId, ct).ConfigureAwait(false));
+    }
+
     /// <summary>Lists active server announcements.</summary>
     [HttpGet("Announcements")]
     [ProducesResponseType(StatusCodes.Status200OK)]

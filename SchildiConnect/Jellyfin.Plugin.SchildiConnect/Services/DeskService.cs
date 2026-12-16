@@ -28,6 +28,9 @@ public interface IDeskService
     /// <summary>Updates a media request (admin only).</summary>
     Task<ConnectOperationResult<MediaRequestDto>> UpdateMediaRequestAsync(User admin, Guid requestId, UpdateMediaRequestRequest request, CancellationToken ct);
 
+    /// <summary>Withdraws a media request: users their own, admins any.</summary>
+    Task<ConnectOperationResult<bool>> DeleteMediaRequestAsync(User user, Guid requestId, CancellationToken ct);
+
     /// <summary>Auto-fulfills matching media requests when a new item is added to Jellyfin.</summary>
     Task OnItemAddedAsync(BaseItem item, CancellationToken ct);
 
@@ -290,6 +293,14 @@ public sealed class DeskService : IDeskService
         }
 
         return ConnectOperationResult<MediaRequestDto>.Ok(MapRequest(updated));
+    }
+
+    /// <inheritdoc />
+    public async Task<ConnectOperationResult<bool>> DeleteMediaRequestAsync(User user, Guid requestId, CancellationToken ct)
+    {
+        // Someone else's request reads as "not found" – no hint that it exists.
+        var ok = await _store.DeleteRequestAsync(requestId, ConnectHelper.IsAdmin(user) ? null : user.Id, ct).ConfigureAwait(false);
+        return ok ? ConnectOperationResult<bool>.Ok(true) : ConnectOperationResult<bool>.NotFound("Media request not found.");
     }
 
     /// <inheritdoc />

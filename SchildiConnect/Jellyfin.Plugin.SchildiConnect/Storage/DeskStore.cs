@@ -21,6 +21,9 @@ public interface IDeskStore
     /// <summary>Updates a media request.</summary>
     Task<MediaRequestRecord?> UpdateRequestAsync(Guid requestId, string status, string? adminNote, Guid? fulfilledItemId, DateTimeOffset nowUtc, CancellationToken ct);
 
+    /// <summary>Removes a media request; with a requester only if it is theirs.</summary>
+    Task<bool> DeleteRequestAsync(Guid requestId, Guid? requesterUserId, CancellationToken ct);
+
     /// <summary>Finds open/approved media requests matching a newly added item and marks them Available.</summary>
     Task<IReadOnlyList<MediaRequestRecord>> FulfillMatchingRequestsAsync(
         string? tmdbId,
@@ -117,6 +120,15 @@ public sealed class JsonDeskStore : IDeskStore, IDisposable
 
             req.UpdatedAtUtc = nowUtc;
             return (req, true);
+        }, ct);
+
+    /// <inheritdoc />
+    public Task<bool> DeleteRequestAsync(Guid requestId, Guid? requesterUserId, CancellationToken ct) =>
+        _file.UpdateAsync(s =>
+        {
+            var removed = s.Requests.RemoveAll(r => r.Id == requestId
+                && (!requesterUserId.HasValue || r.RequesterUserId == requesterUserId.Value));
+            return (removed > 0, removed > 0);
         }, ct);
 
     /// <inheritdoc />
