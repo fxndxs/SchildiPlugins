@@ -11,8 +11,9 @@ namespace Jellyfin.Plugin.SchildiStats.Services;
 /// <summary>Generates yearly/monthly Schildi Wrapped summaries and opt-in server leaderboards.</summary>
 public interface IWrappedService
 {
-    /// <summary>Builds a yearly or monthly Wrapped recap for the caller (or target user for admins).</summary>
-    Task<StatsOperationResult<WrappedReportDto>> GetWrappedAsync(User caller, Guid? targetUserId, int? year, int? month, CancellationToken ct);
+    /// <summary>Builds a yearly or monthly Wrapped recap for the caller (or target user for admins),
+    /// optionally for one medium only (<c>media</c> = <c>video</c>, <c>music</c> or <c>books</c>).</summary>
+    Task<StatsOperationResult<WrappedReportDto>> GetWrappedAsync(User caller, Guid? targetUserId, int? year, int? month, string? media, CancellationToken ct);
 
     /// <summary>Builds the opt-in server leaderboard over the requested number of days.</summary>
     Task<StatsOperationResult<IReadOnlyList<LeaderboardEntryDto>>> GetLeaderboardAsync(User caller, int days, CancellationToken ct);
@@ -43,7 +44,7 @@ public sealed class WrappedService : IWrappedService
     }
 
     /// <inheritdoc />
-    public async Task<StatsOperationResult<WrappedReportDto>> GetWrappedAsync(User caller, Guid? targetUserId, int? year, int? month, CancellationToken ct)
+    public async Task<StatsOperationResult<WrappedReportDto>> GetWrappedAsync(User caller, Guid? targetUserId, int? year, int? month, string? media, CancellationToken ct)
     {
         if (!_config.Current.EnableWrapped)
             return StatsOperationResult<WrappedReportDto>.Forbidden("Wrapped recaps are disabled.");
@@ -76,17 +77,56 @@ public sealed class WrappedService : IWrappedService
         var fromUtc = new DateTimeOffset(fromDay.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var toUtc = new DateTimeOffset(toDay.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
         var sessions = await _store.GetSessionsAsync(target.Id, fromUtc, toUtc, ct).ConfigureAwait(false);
-        var buckets = await _store.GetDailyBucketsAsync(target.Id, fromDay, toDay, ct).ConfigureAwait(false);
+
+        // Medienart je Sitzung, wie die drei Schildi-Apps sie trennen. "Audio" fasst
+        // Musik und Hörbücher zusammen – die Bibliothek sagt, was was ist.
+        var lookedUp = new Dictionary<Guid, BaseItem?>();
+        BaseItem? Lookup(Guid id)
+        {
+            if (!lookedUp.TryGetValue(id, out var item)) lookedUp[id] = item = _library.GetItemById(id);
+            return item;
+        }
+
+        string? MediumOf(StatsSessionRecord s) => s.ItemType switch
+        {
+            "Movie" or "Episode" => "Video",
+            "Book" => "Books",
+            "Audio" => Lookup(s.ItemId) switch { AudioBook => "Books", MusicTrack => "Music", _ => null },
+            _ => null
+        };
+
+        var mediaSeconds = new Dictionary<string, long>();
+        foreach (var s in sessions)
+        {
+            if (MediumOf(s) is { } m) mediaSeconds[m] = mediaSeconds.GetValueOrDefault(m) + s.ActiveSeconds;
+        }
+
+        var medium = media?.ToUpperInvariant() switch { "VIDEO" => "Video", "MUSIC" => "Music", "BOOKS" => "Books", _ => null };
+        IEnumerable<(DateOnly Day, string ItemType, long Seconds)> perDay;
+        if (medium is null)
+        {
+            var buckets = await _store.GetDailyBucketsAsync(target.Id, fromDay, toDay, ct).ConfigureAwait(false);
+            perDay = buckets
+                .Select(b => (Ok: DateOnly.TryParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day), Day: day, b.ItemType, b.TotalSeconds))
+                .Where(x => x.Ok)
+                .Select(x => (x.Day, x.ItemType, x.TotalSeconds));
+        }
+        else
+        {
+            // ponytail: gefiltert zählen die Sitzungen statt der Tagessummen (die kennen nur "Audio");
+            // ist die Sitzungs-Aufbewahrung kürzer als das Jahr, fehlt der Rest – dann Tagessummen je Medium führen.
+            sessions = sessions.Where(s => MediumOf(s) == medium).ToList();
+            perDay = sessions.Select(s => (DateOnly.FromDateTime(s.StartedAtUtc.UtcDateTime), s.ItemType, s.ActiveSeconds));
+        }
 
         var breakdown = new StatsBreakdownDto();
         var dayTotals = new Dictionary<DateOnly, long>();
         var monthly = new long[12];
-        foreach (var b in buckets)
+        foreach (var (d, itemType, seconds) in perDay)
         {
-            if (!DateOnly.TryParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) continue;
-            StatsCategoryHelper.AddToBreakdown(breakdown, b.ItemType, b.TotalSeconds);
-            dayTotals[d] = dayTotals.GetValueOrDefault(d) + b.TotalSeconds;
-            monthly[d.Month - 1] += b.TotalSeconds;
+            StatsCategoryHelper.AddToBreakdown(breakdown, itemType, seconds);
+            dayTotals[d] = dayTotals.GetValueOrDefault(d) + seconds;
+            monthly[d.Month - 1] += seconds;
         }
 
         var totalSeconds = dayTotals.Values.Sum();
@@ -148,18 +188,15 @@ public sealed class WrappedService : IWrappedService
             .Take(5)
             .ToList();
 
-        // Bestenlisten je Medienart. "Audio" fasst Musik und Hörbücher zusammen –
-        // die Bibliothek sagt, was was ist, und liefert Interpret und Album.
+        // Bestenlisten je Medienart; die Bibliothek liefert Interpret und Album.
         var songs = new List<StatsSessionRecord>();
         var tracks = new Dictionary<Guid, MusicTrack>();
         var books = new List<StatsSessionRecord>();
-        var lookedUp = new Dictionary<Guid, BaseItem?>();
         foreach (var s in sessions)
         {
             if (s.ItemType == "Book") { books.Add(s); continue; }
             if (s.ItemType != "Audio") continue;
-            if (!lookedUp.TryGetValue(s.ItemId, out var item))
-                lookedUp[s.ItemId] = item = _library.GetItemById(s.ItemId);
+            var item = Lookup(s.ItemId);
             if (item is AudioBook) books.Add(s);
             else if (item is MusicTrack track) { tracks[s.ItemId] = track; songs.Add(s); }
         }
@@ -217,7 +254,8 @@ public sealed class WrappedService : IWrappedService
             MonthlySeconds = monthly,
             DistinctTitles = sessions.Select(s => s.ItemId).Distinct().Count(),
             DistinctSongs = tracks.Count,
-            DistinctArtists = songs.Select(Artist).Where(a => a is not null).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+            DistinctArtists = songs.Select(Artist).Where(a => a is not null).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+            MediaSeconds = mediaSeconds
         });
     }
 

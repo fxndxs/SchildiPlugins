@@ -115,6 +115,10 @@ public sealed class WrappedReportDto
 
     /// <summary>Gets or sets the number of distinct artists played.</summary>
     public int DistinctArtists { get; set; }
+
+    /// <summary>Gets or sets active seconds per medium (<c>Video</c>, <c>Music</c>, <c>Books</c>), always unfiltered –
+    /// lets a filtered recap point to the other ones.</summary>
+    public IReadOnlyDictionary<string, long> MediaSeconds { get; set; } = new Dictionary<string, long>();
 }
 
 /// <summary>Opt-in server leaderboard entry returned by <c>GET /SchildiStats/Leaderboard</c>.</summary>

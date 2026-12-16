@@ -16,7 +16,7 @@ Statistik-, Bildschirmzeit-, Lesezeit- und Wrapped-Plugin für Jellyfin-Server (
 
 - **Live-Wiedergabezeit & Lesezeit:** Erfasst unpausierte Wiedergabe über Jellyfins `ISessionManager` (inkl. Mitternachts-Aufteilung und Co-Watching) sowie E-Book-Lesezeit aus `SchildiBooks`.
 - **Detaillierte Berichte:** Tagesverläufe, Aufschlüsselung nach Filmen, Serien, Audio und Büchern, Top-Titel, Verlauf und aktive Serien-Streaks.
-- **Schildi Wrapped:** Jahres- und Monatsrückblick mit Top-Titeln, Top-Genres, persönlichem Chronotyp (z. B. *Abend-Cineast* / *Nachteule*), Binge-Rekordtag, Streaks und Meilensteinen – dazu Bestenlisten je Medienart (Filme, Serien, Songs, Interpreten, Alben, Bücher), Zeit je Monat und die Zahl verschiedener Titel, Songs und Interpreten für die Wrapped-Story der Apps.
+- **Schildi Wrapped:** Jahres- und Monatsrückblick mit Top-Titeln, Top-Genres, persönlichem Chronotyp (z. B. *Abend-Cineast* / *Nachteule*), Binge-Rekordtag, Streaks und Meilensteinen – dazu Bestenlisten je Medienart (Filme, Serien, Songs, Interpreten, Alben, Bücher), Zeit je Monat und die Zahl verschiedener Titel, Songs und Interpreten für die Wrapped-Story der Apps. Mit `media=video|music|books` gibt es den Rückblick nur für eine Medienart (je Schildi-App einer); `MediaSeconds` nennt immer die Zeit aller drei, damit ein Rückblick auf die anderen verweisen kann.
 - **Freiwillige Bestenliste (Opt-in):** Zeigt ausschließlich Nutzer an, die in ihren eigenen Einstellungen aktiv zugestimmt haben.
 - **Optionale Tages-Zeitkontingente:** Konfigurierbare tägliche Minuten-Limits je Konto (z. B. für Kinderprofile) inkl. `+15 Min.`-Admin-Bonus.
 
@@ -31,7 +31,7 @@ Statistik-, Bildschirmzeit-, Lesezeit- und Wrapped-Plugin für Jellyfin-Server (
 | `GET` | `/SchildiStats/Report` · `/TopItems` · `/History` | Bildschirmzeit-Berichte, Top-Titel & Verlauf |
 | `GET` | `/SchildiStats/Trending?days=30` | „Derzeit beliebt“: Filme und Serien aller Nutzer nach Wiedergabezeit (anonyme Summen, nur sichtbare Titel) |
 | `POST` | `/SchildiStats/ReadingSession` | E-Book-Lesezeit aus `SchildiBooks` melden |
-| `GET` | `/SchildiStats/Wrapped` | Jahres- oder Monatsrückblick generieren |
+| `GET` | `/SchildiStats/Wrapped` | Jahres- oder Monatsrückblick generieren (optional `media=video\|music\|books`) |
 | `GET` | `/SchildiStats/Leaderboard` | Freiwillige Server-Bestenliste |
 | `POST` | `/SchildiStats/Import/PlaybackReporting` | Admin: Verlauf aus dem offiziellen Playback-Reporting-Plugin übernehmen (Knopf in den Plugin-Einstellungen, wiederholbar ohne Doppelzählung) |
 | `GET` / `PUT` / `POST` | `/SchildiStats/Quota` · `/Quotas/{userId}` · `/Bonus` | Tageskontingente prüfen, setzen & Bonusminuten vergeben |

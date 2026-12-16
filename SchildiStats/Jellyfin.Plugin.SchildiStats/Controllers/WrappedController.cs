@@ -34,11 +34,12 @@ public sealed class WrappedController : ControllerBase
         [FromQuery] int? year = null,
         [FromQuery] int? month = null,
         [FromQuery] Guid? userId = null,
+        [FromQuery] string? media = null,
         CancellationToken ct = default)
     {
         var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
         if (user is null) return Unauthorized();
-        return ControllerAuthHelper.ToActionResult(this, await _service.GetWrappedAsync(user, userId, year, month, ct).ConfigureAwait(false));
+        return ControllerAuthHelper.ToActionResult(this, await _service.GetWrappedAsync(user, userId, year, month, media, ct).ConfigureAwait(false));
     }
 
     /// <summary>Gets the opt-in server leaderboard.</summary>

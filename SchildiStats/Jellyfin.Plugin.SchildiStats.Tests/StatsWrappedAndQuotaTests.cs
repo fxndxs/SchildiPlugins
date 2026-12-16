@@ -10,6 +10,7 @@ using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
 using Moq;
+using MusicTrack = MediaBrowser.Controller.Entities.Audio.Audio;
 using Xunit;
 
 namespace Jellyfin.Plugin.SchildiStats.Tests;
@@ -113,6 +114,45 @@ public sealed class StatsWrappedAndQuotaTests
     }
 
     [Fact]
+    public async Task Wrapped_FiltersByMediumAndStillReportsEveryMedium()
+    {
+        using var path = new TempStatsPath();
+        using var statsStore = new JsonStatsStore(path);
+        var time = new FakeStatsTime(new DateTimeOffset(2026, 12, 13, 22, 30, 0, TimeSpan.Zero));
+        var user = MakeUser("Max");
+        var song = new MusicTrack { Id = Guid.NewGuid(), Name = "Song", Artists = ["Band"] };
+        var library = new Mock<ILibraryManager>();
+        library.Setup(l => l.GetItemById(song.Id)).Returns(song);
+        var svc = new WrappedService(new Mock<IUserManager>().Object, library.Object, statsStore, new StaticStatsConfig(new PluginConfiguration()), time);
+
+        async Task Add(Guid itemId, string type, long seconds)
+        {
+            var end = time.GetUtcNow().AddDays(-1);
+            await statsStore.AddSessionAsync(new StatsSessionRecord
+            {
+                Id = Guid.NewGuid(), UserId = user.Id, ItemId = itemId, ItemName = "x", ItemType = type,
+                ActiveSeconds = seconds, StartedAtUtc = end.AddSeconds(-seconds), EndedAtUtc = end
+            }, alsoAddDailyDelta: true, CancellationToken.None);
+        }
+
+        await Add(Guid.NewGuid(), "Movie", 3600);
+        await Add(song.Id, "Audio", 600);
+        await Add(Guid.NewGuid(), "Book", 1200);
+
+        var all = (await svc.GetWrappedAsync(user, null, 2026, null, null, CancellationToken.None)).Value!;
+        Assert.Equal(5400, all.TotalSeconds);
+
+        var music = (await svc.GetWrappedAsync(user, null, 2026, null, "music", CancellationToken.None)).Value!;
+        Assert.Equal(600, music.TotalSeconds);
+        Assert.Equal(600, music.MonthlySeconds[11]);
+        Assert.Equal(600, music.Breakdown.AudioSeconds);
+        Assert.Equal(0, music.Breakdown.MovieSeconds);
+        Assert.Equal("Band", Assert.Single(music.TopSongs).Subtitle);
+        Assert.Empty(music.TopMovies);
+        Assert.Equal(new Dictionary<string, long> { ["Video"] = 3600, ["Music"] = 600, ["Books"] = 1200 }, music.MediaSeconds);
+    }
+
+    [Fact]
     public async Task ReadingSessionWrappedLeaderboardAndQuotas_WorkEndToEnd()
     {
         using var path = new TempStatsPath();
@@ -154,7 +194,7 @@ public sealed class StatsWrappedAndQuotaTests
         Assert.Equal(1, report.Value.CurrentStreakDays);
 
         // Wrapped detects NightOwl chronotype (21:30–22:30 UTC), Sci-Fi genre, top item
-        var wrapped = await wrappedSvc.GetWrappedAsync(kid, null, 2026, null, CancellationToken.None);
+        var wrapped = await wrappedSvc.GetWrappedAsync(kid, null, 2026, null, null, CancellationToken.None);
         Assert.Equal(StatsOperationStatus.Ok, wrapped.Status);
         Assert.Equal(3600, wrapped.Value!.TotalSeconds);
         Assert.Equal("Sci-Fi", wrapped.Value.TopGenres[0].Name);
