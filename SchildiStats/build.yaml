@@ -20,4 +20,6 @@ changelog: >
   Release v2.2.0: new GET /SchildiStats/Trending (days, limit) ranks the movies and series all
   users watched longest in the window ("trending now" on the Schildi home screen). Episodes count
   toward their series, only titles the caller may see are listed, and only anonymous totals leave
-  the server.
+  the server. Wrapped now also returns per-medium top lists (movies, series, songs, artists,
+  albums, books), active time per month and distinct title/song/artist counts for the Schildi
+  Wrapped story.

@@ -2,7 +2,9 @@ using System.Globalization;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.SchildiStats.Models;
 using Jellyfin.Plugin.SchildiStats.Storage;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
+using MusicTrack = MediaBrowser.Controller.Entities.Audio.Audio;
 
 namespace Jellyfin.Plugin.SchildiStats.Services;
 
@@ -20,19 +22,21 @@ public interface IWrappedService
 public sealed class WrappedService : IWrappedService
 {
     private readonly IUserManager _userManager;
+    private readonly ILibraryManager _library;
     private readonly IStatsStore _store;
     private readonly IStatsConfigurationProvider _config;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new instance of <see cref="WrappedService"/>.</summary>
-    public WrappedService(IUserManager userManager, IStatsStore store, IStatsConfigurationProvider config)
-        : this(userManager, store, config, TimeProvider.System)
+    public WrappedService(IUserManager userManager, ILibraryManager library, IStatsStore store, IStatsConfigurationProvider config)
+        : this(userManager, library, store, config, TimeProvider.System)
     {
     }
 
-    internal WrappedService(IUserManager userManager, IStatsStore store, IStatsConfigurationProvider config, TimeProvider time)
+    internal WrappedService(IUserManager userManager, ILibraryManager library, IStatsStore store, IStatsConfigurationProvider config, TimeProvider time)
     {
         _userManager = userManager;
+        _library = library;
         _store = store;
         _config = config;
         _time = time;
@@ -76,11 +80,13 @@ public sealed class WrappedService : IWrappedService
 
         var breakdown = new StatsBreakdownDto();
         var dayTotals = new Dictionary<DateOnly, long>();
+        var monthly = new long[12];
         foreach (var b in buckets)
         {
             if (!DateOnly.TryParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) continue;
             StatsCategoryHelper.AddToBreakdown(breakdown, b.ItemType, b.TotalSeconds);
             dayTotals[d] = dayTotals.GetValueOrDefault(d) + b.TotalSeconds;
+            monthly[d.Month - 1] += b.TotalSeconds;
         }
 
         var totalSeconds = dayTotals.Values.Sum();
@@ -142,6 +148,38 @@ public sealed class WrappedService : IWrappedService
             .Take(5)
             .ToList();
 
+        // Bestenlisten je Medienart. "Audio" fasst Musik und Hörbücher zusammen –
+        // die Bibliothek sagt, was was ist, und liefert Interpret und Album.
+        var songs = new List<StatsSessionRecord>();
+        var tracks = new Dictionary<Guid, MusicTrack>();
+        var books = new List<StatsSessionRecord>();
+        var lookedUp = new Dictionary<Guid, BaseItem?>();
+        foreach (var s in sessions)
+        {
+            if (s.ItemType == "Book") { books.Add(s); continue; }
+            if (s.ItemType != "Audio") continue;
+            if (!lookedUp.TryGetValue(s.ItemId, out var item))
+                lookedUp[s.ItemId] = item = _library.GetItemById(s.ItemId);
+            if (item is AudioBook) books.Add(s);
+            else if (item is MusicTrack track) { tracks[s.ItemId] = track; songs.Add(s); }
+        }
+
+        var topMovies = Rank(sessions.Where(s => s.ItemType == "Movie"), s => s.ItemId,
+            g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = "Movie" });
+        var topSeries = Rank(sessions.Where(s => s.SeriesId.HasValue), s => s.SeriesId!.Value,
+            g => new TopItemDto { ItemId = g.Key, Name = g.First().SeriesName ?? g.First().ItemName, ItemType = "Series", SeriesId = g.Key, SeriesName = g.First().SeriesName });
+        var topBooks = Rank(books, s => s.ItemId,
+            g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = lookedUp.GetValueOrDefault(g.Key) is AudioBook ? "AudioBook" : "Book" });
+        string? Artist(StatsSessionRecord s) => ArtistOf(tracks[s.ItemId]);
+        Guid AlbumId(StatsSessionRecord s) => tracks[s.ItemId].AlbumEntity?.Id ?? Guid.Empty;
+        var topSongs = Rank(songs, s => s.ItemId,
+            g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = "Audio", Subtitle = Artist(g.First()) });
+        var topAlbums = Rank(songs.Where(s => AlbumId(s) != Guid.Empty), AlbumId,
+            g => new TopItemDto { ItemId = g.Key, Name = tracks[g.First().ItemId].Album ?? string.Empty, ItemType = "MusicAlbum", Subtitle = Artist(g.First()) });
+        // ponytail: Interpreten nach Namen gruppiert (wie Jellyfin selbst); GetArtist liefert das vorhandene Objekt.
+        var topArtists = Rank(songs.Where(s => Artist(s) is not null), s => Artist(s)!.ToUpperInvariant(),
+            g => { var name = Artist(g.First())!; return new TopItemDto { ItemId = _library.GetArtist(name)?.Id ?? Guid.Empty, Name = name, ItemType = "MusicArtist" }; });
+
         var milestones = new List<string>();
         if (totalSeconds >= 3600 * 10) milestones.Add("10Hours");
         if (totalSeconds >= 3600 * 100) milestones.Add("100Hours");
@@ -169,9 +207,38 @@ public sealed class WrappedService : IWrappedService
             Breakdown = breakdown,
             TopItems = topItems,
             TopGenres = topGenres,
-            Milestones = milestones
+            Milestones = milestones,
+            TopMovies = topMovies,
+            TopSeries = topSeries,
+            TopSongs = topSongs,
+            TopArtists = topArtists,
+            TopAlbums = topAlbums,
+            TopBooks = topBooks,
+            MonthlySeconds = monthly,
+            DistinctTitles = sessions.Select(s => s.ItemId).Distinct().Count(),
+            DistinctSongs = tracks.Count,
+            DistinctArtists = songs.Select(Artist).Where(a => a is not null).Distinct(StringComparer.OrdinalIgnoreCase).Count()
         });
     }
+
+    private static string? ArtistOf(MusicTrack track) =>
+        track.AlbumArtists.FirstOrDefault(a => !string.IsNullOrWhiteSpace(a))
+        ?? track.Artists.FirstOrDefault(a => !string.IsNullOrWhiteSpace(a));
+
+    /// <summary>Groups sessions, sums their active time and keeps the five largest groups.</summary>
+    private static List<TopItemDto> Rank<TKey>(IEnumerable<StatsSessionRecord> sessions, Func<StatsSessionRecord, TKey> key, Func<IGrouping<TKey, StatsSessionRecord>, TopItemDto> make)
+        where TKey : notnull =>
+        sessions.GroupBy(key)
+            .Select(g =>
+            {
+                var dto = make(g);
+                dto.TotalSeconds = g.Sum(s => s.ActiveSeconds);
+                dto.SessionCount = g.Count();
+                return dto;
+            })
+            .OrderByDescending(x => x.TotalSeconds)
+            .Take(5)
+            .ToList();
 
     /// <inheritdoc />
     public async Task<StatsOperationResult<IReadOnlyList<LeaderboardEntryDto>>> GetLeaderboardAsync(User caller, int days, CancellationToken ct)

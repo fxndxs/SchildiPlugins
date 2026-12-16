@@ -165,6 +165,9 @@ public sealed class TopItemDto
     /// <summary>Gets or sets optional series ID.</summary>
     public Guid? SeriesId { get; set; }
 
+    /// <summary>Gets or sets an optional second line (artist of a song or album in Wrapped).</summary>
+    public string? Subtitle { get; set; }
+
     /// <summary>Gets or sets total seconds spent.</summary>
     public long TotalSeconds { get; set; }
 

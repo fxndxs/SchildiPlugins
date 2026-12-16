@@ -136,7 +136,7 @@ public sealed class StatsWrappedAndQuotaTests
         sessions.Setup(s => s.Sessions).Returns([]);
 
         var reportSvc = new StatsReportService(users.Object, library.Object, statsStore, cfg, new EmptyLiveProvider(), time);
-        var wrappedSvc = new WrappedService(users.Object, statsStore, cfg, time);
+        var wrappedSvc = new WrappedService(users.Object, library.Object, statsStore, cfg, time);
         var quotaSvc = new QuotaService(users.Object, quotaStore, statsStore, new EmptyLiveProvider(), sessions.Object, cfg, time);
 
         // Opt-in to leaderboard & record reading session
@@ -158,6 +158,9 @@ public sealed class StatsWrappedAndQuotaTests
         Assert.Equal(StatsOperationStatus.Ok, wrapped.Status);
         Assert.Equal(3600, wrapped.Value!.TotalSeconds);
         Assert.Equal("Sci-Fi", wrapped.Value.TopGenres[0].Name);
+        Assert.Equal("Dune", Assert.Single(wrapped.Value.TopBooks).Name);
+        Assert.Equal(3600, wrapped.Value.MonthlySeconds[11]);
+        Assert.Empty(wrapped.Value.TopSongs);
 
         // Opt-in leaderboard lists Max
         var lb = await wrappedSvc.GetLeaderboardAsync(admin, 30, CancellationToken.None);

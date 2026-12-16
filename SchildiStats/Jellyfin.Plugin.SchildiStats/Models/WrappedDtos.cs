@@ -85,6 +85,36 @@ public sealed class WrappedReportDto
 
     /// <summary>Gets or sets unlocked milestone keys (e.g. "100Hours", "Streak7", "Bookworm").</summary>
     public IReadOnlyList<string> Milestones { get; set; } = [];
+
+    /// <summary>Gets or sets the most watched movies.</summary>
+    public IReadOnlyList<TopItemDto> TopMovies { get; set; } = [];
+
+    /// <summary>Gets or sets the most watched series (episodes count toward their series).</summary>
+    public IReadOnlyList<TopItemDto> TopSeries { get; set; } = [];
+
+    /// <summary>Gets or sets the most played songs (<see cref="TopItemDto.Subtitle"/> = artist).</summary>
+    public IReadOnlyList<TopItemDto> TopSongs { get; set; } = [];
+
+    /// <summary>Gets or sets the most played artists (ItemId = artist item, empty if unknown).</summary>
+    public IReadOnlyList<TopItemDto> TopArtists { get; set; } = [];
+
+    /// <summary>Gets or sets the most played albums (<see cref="TopItemDto.Subtitle"/> = artist).</summary>
+    public IReadOnlyList<TopItemDto> TopAlbums { get; set; } = [];
+
+    /// <summary>Gets or sets the most read books and audiobooks.</summary>
+    public IReadOnlyList<TopItemDto> TopBooks { get; set; } = [];
+
+    /// <summary>Gets or sets active seconds per calendar month (12 entries, January first).</summary>
+    public IReadOnlyList<long> MonthlySeconds { get; set; } = [];
+
+    /// <summary>Gets or sets the number of distinct titles played or read.</summary>
+    public int DistinctTitles { get; set; }
+
+    /// <summary>Gets or sets the number of distinct songs played.</summary>
+    public int DistinctSongs { get; set; }
+
+    /// <summary>Gets or sets the number of distinct artists played.</summary>
+    public int DistinctArtists { get; set; }
 }
 
 /// <summary>Opt-in server leaderboard entry returned by <c>GET /SchildiStats/Leaderboard</c>.</summary>

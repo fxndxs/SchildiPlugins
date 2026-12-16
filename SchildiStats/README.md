@@ -16,7 +16,7 @@ Statistik-, Bildschirmzeit-, Lesezeit- und Wrapped-Plugin für Jellyfin-Server (
 
 - **Live-Wiedergabezeit & Lesezeit:** Erfasst unpausierte Wiedergabe über Jellyfins `ISessionManager` (inkl. Mitternachts-Aufteilung und Co-Watching) sowie E-Book-Lesezeit aus `SchildiBooks`.
 - **Detaillierte Berichte:** Tagesverläufe, Aufschlüsselung nach Filmen, Serien, Audio und Büchern, Top-Titel, Verlauf und aktive Serien-Streaks.
-- **Schildi Wrapped:** Jahres- und Monatsrückblick mit Top-Titeln, Top-Genres, persönlichem Chronotyp (z. B. *Abend-Cineast* / *Nachteule*), Binge-Rekordtag, Streaks und Meilensteinen.
+- **Schildi Wrapped:** Jahres- und Monatsrückblick mit Top-Titeln, Top-Genres, persönlichem Chronotyp (z. B. *Abend-Cineast* / *Nachteule*), Binge-Rekordtag, Streaks und Meilensteinen – dazu Bestenlisten je Medienart (Filme, Serien, Songs, Interpreten, Alben, Bücher), Zeit je Monat und die Zahl verschiedener Titel, Songs und Interpreten für die Wrapped-Story der Apps.
 - **Freiwillige Bestenliste (Opt-in):** Zeigt ausschließlich Nutzer an, die in ihren eigenen Einstellungen aktiv zugestimmt haben.
 - **Optionale Tages-Zeitkontingente:** Konfigurierbare tägliche Minuten-Limits je Konto (z. B. für Kinderprofile) inkl. `+15 Min.`-Admin-Bonus.
 
