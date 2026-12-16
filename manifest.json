@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiConnect/icon.png",
     "versions": [
       {
+        "version": "2.2.0.0",
+        "changelog": "Release v2.2.0: users can withdraw their own media requests (DELETE /SchildiConnect/Desk/Requests/{id}); admins can remove any request. Someone else's request reads as not found.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildiconnect-v2.2.0/SchildiConnect_2.2.0.0.zip",
+        "checksum": "591db65824c38898a0e41235516971b0",
+        "timestamp": "2026-12-16T17:43:25Z"
+      },
+      {
         "version": "2.1.0.0",
         "changelog": "Release v2.1.0: admins set the Seerr address once (plugin settings or the Schildi apps); /SchildiConnect/Info returns it as SeerrUrl so every Schildi app picks it up automatically.",
         "targetAbi": "12.4.0.0",
