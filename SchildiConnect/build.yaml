@@ -1,7 +1,7 @@
 ---
 name: "SchildiConnect"
 guid: "9c7a3e51-2b4d-4e86-a1f9-6d2c8e4b7a30"
-version: "2.1.0.0"
+version: "2.2.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "In-server recommendations, QR share links, movie-night voting, issue reports, media requests, server announcements, and release radar for Jellyfin."
