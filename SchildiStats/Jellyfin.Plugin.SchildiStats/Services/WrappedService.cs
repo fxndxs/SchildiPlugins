@@ -17,6 +17,10 @@ public interface IWrappedService
 
     /// <summary>Builds the opt-in server leaderboard over the requested number of days.</summary>
     Task<StatsOperationResult<IReadOnlyList<LeaderboardEntryDto>>> GetLeaderboardAsync(User caller, int days, CancellationToken ct);
+
+    /// <summary>Finds the user whose year shares the most titles with the caller's, among users
+    /// who opted into the leaderboard (NotFound when nobody shares at least two titles).</summary>
+    Task<StatsOperationResult<BuddyDto>> GetBuddyAsync(User caller, int? year, string? media, CancellationToken ct);
 }
 
 /// <summary>Implementation of <see cref="IWrappedService"/>.</summary>
@@ -87,13 +91,7 @@ public sealed class WrappedService : IWrappedService
             return item;
         }
 
-        string? MediumOf(StatsSessionRecord s) => s.ItemType switch
-        {
-            "Movie" or "Episode" => "Video",
-            "Book" => "Books",
-            "Audio" => Lookup(s.ItemId) switch { AudioBook => "Books", MusicTrack => "Music", _ => null },
-            _ => null
-        };
+        string? MediumOf(StatsSessionRecord s) => MediumOfSession(s, Lookup);
 
         var mediaSeconds = new Dictionary<string, long>();
         foreach (var s in sessions)
@@ -101,7 +99,7 @@ public sealed class WrappedService : IWrappedService
             if (MediumOf(s) is { } m) mediaSeconds[m] = mediaSeconds.GetValueOrDefault(m) + s.ActiveSeconds;
         }
 
-        var medium = media?.ToUpperInvariant() switch { "VIDEO" => "Video", "MUSIC" => "Music", "BOOKS" => "Books", _ => null };
+        var medium = ParseMedium(media);
         IEnumerable<(DateOnly Day, string ItemType, long Seconds)> perDay;
         if (medium is null)
         {
@@ -257,6 +255,72 @@ public sealed class WrappedService : IWrappedService
             DistinctSongs = tracks.Count,
             DistinctArtists = songs.Select(Artist).Where(a => a is not null).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
             MediaSeconds = mediaSeconds
+        });
+    }
+
+    private static string? ParseMedium(string? media) =>
+        media?.ToUpperInvariant() switch { "VIDEO" => "Video", "MUSIC" => "Music", "BOOKS" => "Books", _ => null };
+
+    private static string? MediumOfSession(StatsSessionRecord s, Func<Guid, BaseItem?> lookup) => s.ItemType switch
+    {
+        "Movie" or "Episode" => "Video",
+        "Book" => "Books",
+        "Audio" => lookup(s.ItemId) switch { AudioBook => "Books", MusicTrack => "Music", _ => null },
+        _ => null
+    };
+
+    /// <inheritdoc />
+    public async Task<StatsOperationResult<BuddyDto>> GetBuddyAsync(User caller, int? year, string? media, CancellationToken ct)
+    {
+        if (!_config.Current.EnableWrapped || !_config.Current.EnableLeaderboard)
+            return StatsOperationResult<BuddyDto>.Forbidden("Buddies need Wrapped and the leaderboard.");
+
+        // Nur wer der Bestenliste zugestimmt hat, taucht bei anderen auf – wie dort.
+        var prefs = await _store.GetAllPreferencesAsync(ct).ConfigureAwait(false);
+        var optedIn = prefs.Where(p => p.Value.ShowOnLeaderboard == true && p.Key != caller.Id).Select(p => p.Key).ToHashSet();
+        if (optedIn.Count == 0) return StatsOperationResult<BuddyDto>.NotFound("Nobody to compare with.");
+
+        var now = _time.GetUtcNow();
+        var from = new DateTimeOffset(Math.Clamp(year ?? now.Year, 2000, now.Year + 1), 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var sessions = await _store.GetSessionsAsync(null, from, from.AddYears(1).AddTicks(-1), ct).ConfigureAwait(false);
+        var medium = ParseMedium(media);
+        var lookedUp = new Dictionary<Guid, BaseItem?>();
+        BaseItem? Lookup(Guid id)
+        {
+            if (!lookedUp.TryGetValue(id, out var item)) lookedUp[id] = item = _library.GetItemById(id);
+            return item;
+        }
+
+        // Titel je Nutzer (Folgen zählen zur Serie) mit Name und eigener Zeit.
+        var titles = sessions
+            .Where(s => (s.UserId == caller.Id || optedIn.Contains(s.UserId)) && (medium is null || MediumOfSession(s, Lookup) == medium))
+            .GroupBy(s => s.UserId)
+            .ToDictionary(g => g.Key, g => g.GroupBy(s => s.SeriesId ?? s.ItemId)
+                .ToDictionary(t => t.Key, t => (Name: t.First().SeriesName ?? t.First().ItemName, Seconds: t.Sum(x => x.ActiveSeconds))));
+        if (!titles.TryGetValue(caller.Id, out var mine)) return StatsOperationResult<BuddyDto>.NotFound("No titles this year.");
+
+        // Ähnlichkeit = gemeinsame Titel geteilt durch alle Titel beider (Jaccard): Vielseher gewinnen nicht allein durch Masse.
+        var best = titles.Where(kv => kv.Key != caller.Id)
+            .Select(kv =>
+            {
+                var shared = mine.Keys.Where(kv.Value.ContainsKey).ToList();
+                return (UserId: kv.Key, Shared: shared, Theirs: kv.Value.Count, Score: (double)shared.Count / (mine.Count + kv.Value.Count - shared.Count));
+            })
+            .Where(x => x.Shared.Count >= 2)
+            .OrderByDescending(x => x.Score)
+            .ThenByDescending(x => x.Shared.Count)
+            .FirstOrDefault();
+        if (best.Shared is null || _userManager.GetUserById(best.UserId) is not { } buddy)
+            return StatsOperationResult<BuddyDto>.NotFound("No buddy this year.");
+
+        return StatsOperationResult<BuddyDto>.Ok(new BuddyDto
+        {
+            UserId = buddy.Id,
+            UserName = buddy.Username,
+            PrimaryImageTag = buddy.ProfileImage is not null ? buddy.Id.ToString("N")[..8] : null,
+            SharedCount = best.Shared.Count,
+            MatchPercent = (int)Math.Round(100.0 * best.Shared.Count / Math.Min(mine.Count, best.Theirs)),
+            SharedTitles = best.Shared.OrderByDescending(id => mine[id].Seconds).Take(3).Select(id => mine[id].Name).ToList()
         });
     }
 

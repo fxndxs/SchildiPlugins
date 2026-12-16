@@ -121,6 +121,28 @@ public sealed class WrappedReportDto
     public IReadOnlyDictionary<string, long> MediaSeconds { get; set; } = new Dictionary<string, long>();
 }
 
+/// <summary>The opted-in user whose year looks most like the caller's (<c>GET /SchildiStats/Buddy</c>).</summary>
+public sealed class BuddyDto
+{
+    /// <summary>Gets or sets the buddy's user ID.</summary>
+    public Guid UserId { get; set; }
+
+    /// <summary>Gets or sets the buddy's username.</summary>
+    public string UserName { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets optional image tag.</summary>
+    public string? PrimaryImageTag { get; set; }
+
+    /// <summary>Gets or sets how many titles both watched.</summary>
+    public int SharedCount { get; set; }
+
+    /// <summary>Gets or sets the share of the smaller list that both watched (0–100).</summary>
+    public int MatchPercent { get; set; }
+
+    /// <summary>Gets or sets up to three shared titles, the caller's most watched first.</summary>
+    public IReadOnlyList<string> SharedTitles { get; set; } = [];
+}
+
 /// <summary>Opt-in server leaderboard entry returned by <c>GET /SchildiStats/Leaderboard</c>.</summary>
 public sealed class LeaderboardEntryDto
 {

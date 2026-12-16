@@ -42,6 +42,20 @@ public sealed class WrappedController : ControllerBase
         return ControllerAuthHelper.ToActionResult(this, await _service.GetWrappedAsync(user, userId, year, month, media, ct).ConfigureAwait(false));
     }
 
+    /// <summary>Gets the caller's buddy for a year: the opted-in user with the most similar titles; 404 if there is none.</summary>
+    [HttpGet("Buddy")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<BuddyDto>> Buddy(
+        [FromQuery] int? year = null,
+        [FromQuery] string? media = null,
+        CancellationToken ct = default)
+    {
+        var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
+        if (user is null) return Unauthorized();
+        return ControllerAuthHelper.ToActionResult(this, await _service.GetBuddyAsync(user, year, media, ct).ConfigureAwait(false));
+    }
+
     /// <summary>Gets the opt-in server leaderboard.</summary>
     [HttpGet("Leaderboard")]
     [ProducesResponseType(StatusCodes.Status200OK)]

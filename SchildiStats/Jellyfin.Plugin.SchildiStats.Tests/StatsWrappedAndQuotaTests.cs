@@ -166,6 +166,57 @@ public sealed class StatsWrappedAndQuotaTests
     }
 
     [Fact]
+    public async Task Buddy_IsTheOptedInUserWithTheMostSimilarYear()
+    {
+        using var path = new TempStatsPath();
+        using var statsStore = new JsonStatsStore(path);
+        var time = new FakeStatsTime(new DateTimeOffset(2026, 12, 13, 22, 30, 0, TimeSpan.Zero));
+        var me = MakeUser("Max");
+        var ana = MakeUser("Ana");   // opted in, both of her titles are mine
+        var ben = MakeUser("Ben");   // opted in, only one shared title
+        var cleo = MakeUser("Cleo"); // same titles as me, but not opted in
+        var users = new Mock<IUserManager>();
+        foreach (var u in new[] { me, ana, ben, cleo }) users.Setup(m => m.GetUserById(u.Id)).Returns(u);
+        var svc = new WrappedService(users.Object, new Mock<ILibraryManager>().Object, statsStore,
+            new StaticStatsConfig(new PluginConfiguration { EnableLeaderboard = true }), time);
+        foreach (var u in new[] { ana, ben })
+            await statsStore.SavePreferencesAsync(new UserStatsPreferencesRecord { UserId = u.Id, ShowOnLeaderboard = true }, CancellationToken.None);
+
+        var dune = Guid.NewGuid();
+        var dark = Guid.NewGuid();
+        var heat = Guid.NewGuid();
+        async Task Add(User user, Guid itemId, string name, long seconds, Guid? seriesId = null)
+        {
+            var end = time.GetUtcNow().AddDays(-3);
+            await statsStore.AddSessionAsync(new StatsSessionRecord
+            {
+                Id = Guid.NewGuid(), UserId = user.Id, ItemId = itemId, ItemName = name, ItemType = seriesId.HasValue ? "Episode" : "Movie",
+                SeriesId = seriesId, SeriesName = seriesId.HasValue ? name : null,
+                ActiveSeconds = seconds, StartedAtUtc = end.AddSeconds(-seconds), EndedAtUtc = end
+            }, alsoAddDailyDelta: false, CancellationToken.None);
+        }
+
+        await Add(me, dune, "Dune", 3000);
+        await Add(me, Guid.NewGuid(), "Dark", 9000, dark); // an episode: counts toward the series
+        await Add(me, heat, "Heat", 1000);
+        await Add(ana, dune, "Dune", 100);
+        await Add(ana, Guid.NewGuid(), "Dark", 100, dark);
+        await Add(ben, dune, "Dune", 100);
+        await Add(ben, Guid.NewGuid(), "Other", 100);
+        foreach (var id in new[] { dune, heat }) await Add(cleo, id, "x", 100);
+        await Add(cleo, Guid.NewGuid(), "Dark", 100, dark);
+
+        var buddy = (await svc.GetBuddyAsync(me, 2026, "video", CancellationToken.None)).Value!;
+        Assert.Equal(ana.Id, buddy.UserId);
+        Assert.Equal(2, buddy.SharedCount);
+        Assert.Equal(100, buddy.MatchPercent);
+        Assert.Equal(["Dark", "Dune"], buddy.SharedTitles);
+
+        // Nobody shares two titles with Ben's year → no buddy for him.
+        Assert.Equal(StatsOperationStatus.NotFound, (await svc.GetBuddyAsync(ben, 2026, null, CancellationToken.None)).Status);
+    }
+
+    [Fact]
     public async Task Wrapped_FiltersByMediumAndStillReportsEveryMedium()
     {
         using var path = new TempStatsPath();

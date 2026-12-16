@@ -32,6 +32,7 @@ Statistik-, Bildschirmzeit-, Lesezeit- und Wrapped-Plugin für Jellyfin-Server (
 | `GET` | `/SchildiStats/Trending?days=30` | „Derzeit beliebt“: Filme und Serien aller Nutzer nach Wiedergabezeit (anonyme Summen, nur sichtbare Titel) |
 | `POST` | `/SchildiStats/ReadingSession` | E-Book-Lesezeit aus `SchildiBooks` melden |
 | `GET` | `/SchildiStats/Wrapped` | Jahres- oder Monatsrückblick generieren (optional `media=video\|music\|books`) |
+| `GET` | `/SchildiStats/Buddy` | Wer im Jahr am ähnlichsten geschaut hat – nur unter Nutzern der Bestenliste, sonst 404 (optional `year`, `media`) |
 | `GET` | `/SchildiStats/Leaderboard` | Freiwillige Server-Bestenliste |
 | `POST` | `/SchildiStats/Import/PlaybackReporting` | Admin: Verlauf aus dem offiziellen Playback-Reporting-Plugin übernehmen (Knopf in den Plugin-Einstellungen, wiederholbar ohne Doppelzählung) |
 | `GET` / `PUT` / `POST` | `/SchildiStats/Quota` · `/Quotas/{userId}` · `/Bonus` | Tageskontingente prüfen, setzen & Bonusminuten vergeben |
