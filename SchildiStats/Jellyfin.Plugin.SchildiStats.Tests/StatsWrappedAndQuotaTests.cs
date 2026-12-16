@@ -71,7 +71,7 @@ public sealed class StatsWrappedAndQuotaTests
     }
 
     [Fact]
-    public async Task Trending_RanksTitlesAcrossUsersByPlaybackTime()
+    public async Task Trending_RanksTitlesAcrossUsersByPlays()
     {
         using var path = new TempStatsPath();
         using var statsStore = new JsonStatsStore(path);
@@ -107,10 +107,62 @@ public sealed class StatsWrappedAndQuotaTests
 
         var trending = await svc.GetTrendingAsync(alex, 30, 10, CancellationToken.None);
 
-        Assert.Equal([movie.Id, series.Id], trending.Select(t => t.ItemId));
-        Assert.Equal(7200, trending[0].TotalSeconds);
-        Assert.Equal(6000, trending[1].TotalSeconds);
-        Assert.Equal("Series", trending[1].ItemType);
+        Assert.Equal([series.Id, movie.Id], trending.Select(t => t.ItemId));
+        Assert.Equal("Series", trending[0].ItemType);
+        Assert.Equal(2, trending[0].Plays);       // two episodes, one per user
+        Assert.Equal(6000, trending[0].TotalSeconds);
+        Assert.Equal(1, trending[1].Plays);       // no runtime known: counts once
+        Assert.Equal(7200, trending[1].TotalSeconds);
+    }
+
+    [Fact]
+    public async Task Wrapped_RanksMoviesByViewingsAndSeriesByEpisodes()
+    {
+        using var path = new TempStatsPath();
+        using var statsStore = new JsonStatsStore(path);
+        var time = new FakeStatsTime(new DateTimeOffset(2026, 12, 13, 22, 30, 0, TimeSpan.Zero));
+        var user = MakeUser("Max");
+        var library = new Mock<ILibraryManager>();
+        Guid MovieOf(double hours)
+        {
+            var movie = new Movie { Id = Guid.NewGuid(), RunTimeTicks = TimeSpan.FromHours(hours).Ticks };
+            library.Setup(l => l.GetItemById(movie.Id)).Returns(movie);
+            return movie.Id;
+        }
+
+        var svc = new WrappedService(new Mock<IUserManager>().Object, library.Object, statsStore, new StaticStatsConfig(new PluginConfiguration()), time);
+
+        async Task Add(Guid itemId, string type, long seconds, Guid? seriesId = null)
+        {
+            var end = time.GetUtcNow().AddDays(-1);
+            await statsStore.AddSessionAsync(new StatsSessionRecord
+            {
+                Id = Guid.NewGuid(), UserId = user.Id, ItemId = itemId, ItemName = "x", ItemType = type, SeriesId = seriesId,
+                ActiveSeconds = seconds, StartedAtUtc = end.AddSeconds(-seconds), EndedAtUtc = end
+            }, alsoAddDailyDelta: true, CancellationToken.None);
+        }
+
+        var chunked = MovieOf(2);      // one viewing in four bites (+ a bit of rewinding)
+        for (var i = 0; i < 4; i++) await Add(chunked, "Movie", 1850);
+        var twice = MovieOf(80 / 60.0); // short, but watched twice
+        await Add(twice, "Movie", 4800);
+        await Add(twice, "Movie", 4800);
+        var long3h = MovieOf(3);       // longest time, seen once in one sitting
+        await Add(long3h, "Movie", 10800);
+        var dropped = MovieOf(3);      // more time than the chunked one, but never finished
+        await Add(dropped, "Movie", 9000);
+        var binged = Guid.NewGuid();   // three episodes
+        foreach (var _ in Enumerable.Range(0, 3)) await Add(Guid.NewGuid(), "Episode", 1200, binged);
+        var rewatched = Guid.NewGuid(); // one episode, three times: more time, fewer episodes
+        var episode = Guid.NewGuid();
+        foreach (var _ in Enumerable.Range(0, 3)) await Add(episode, "Episode", 3000, rewatched);
+
+        var wrapped = (await svc.GetWrappedAsync(user, null, 2026, null, null, CancellationToken.None)).Value!;
+
+        Assert.Equal([twice, long3h, chunked, dropped], wrapped.TopMovies.Select(m => m.ItemId));
+        Assert.Equal([2, 1, 1, 0], wrapped.TopMovies.Select(m => m.Plays ?? -1));
+        Assert.Equal([binged, rewatched], wrapped.TopSeries.Select(s => s.ItemId));
+        Assert.Equal([3, 1], wrapped.TopSeries.Select(s => s.Plays ?? -1));
     }
 
     [Fact]

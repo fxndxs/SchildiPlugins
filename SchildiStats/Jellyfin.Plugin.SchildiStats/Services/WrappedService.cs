@@ -201,10 +201,11 @@ public sealed class WrappedService : IWrappedService
             else if (item is MusicTrack track) { tracks[s.ItemId] = track; songs.Add(s); }
         }
 
+        long? RunTime(Guid id) => Lookup(id)?.RunTimeTicks;
         var topMovies = Rank(sessions.Where(s => s.ItemType == "Movie"), s => s.ItemId,
-            g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = "Movie" });
+            g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = "Movie", Plays = StatsCategoryHelper.Plays("Movie", g, RunTime) });
         var topSeries = Rank(sessions.Where(s => s.SeriesId.HasValue), s => s.SeriesId!.Value,
-            g => new TopItemDto { ItemId = g.Key, Name = g.First().SeriesName ?? g.First().ItemName, ItemType = "Series", SeriesId = g.Key, SeriesName = g.First().SeriesName });
+            g => new TopItemDto { ItemId = g.Key, Name = g.First().SeriesName ?? g.First().ItemName, ItemType = "Series", SeriesId = g.Key, SeriesName = g.First().SeriesName, Plays = StatsCategoryHelper.Plays("Series", g, RunTime) });
         var topBooks = Rank(books, s => s.ItemId,
             g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = lookedUp.GetValueOrDefault(g.Key) is AudioBook ? "AudioBook" : "Book" });
         string? Artist(StatsSessionRecord s) => ArtistOf(tracks[s.ItemId]);
@@ -263,7 +264,7 @@ public sealed class WrappedService : IWrappedService
         track.AlbumArtists.FirstOrDefault(a => !string.IsNullOrWhiteSpace(a))
         ?? track.Artists.FirstOrDefault(a => !string.IsNullOrWhiteSpace(a));
 
-    /// <summary>Groups sessions, sums their active time and keeps the five largest groups.</summary>
+    /// <summary>Groups sessions, sums their active time and keeps the top five by <see cref="StatsCategoryHelper.RankByPlays"/>.</summary>
     private static List<TopItemDto> Rank<TKey>(IEnumerable<StatsSessionRecord> sessions, Func<StatsSessionRecord, TKey> key, Func<IGrouping<TKey, StatsSessionRecord>, TopItemDto> make)
         where TKey : notnull =>
         sessions.GroupBy(key)
@@ -274,7 +275,7 @@ public sealed class WrappedService : IWrappedService
                 dto.SessionCount = g.Count();
                 return dto;
             })
-            .OrderByDescending(x => x.TotalSeconds)
+            .RankByPlays()
             .Take(5)
             .ToList();
 

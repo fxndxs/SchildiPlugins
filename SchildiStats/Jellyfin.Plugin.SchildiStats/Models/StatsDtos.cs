@@ -173,6 +173,9 @@ public sealed class TopItemDto
 
     /// <summary>Gets or sets total session count.</summary>
     public int SessionCount { get; set; }
+
+    /// <summary>Gets or sets what the title ranks by: full viewings of a movie, episodes watched of a series; null otherwise.</summary>
+    public int? Plays { get; set; }
 }
 
 /// <summary>Recent playback or reading session history row.</summary>

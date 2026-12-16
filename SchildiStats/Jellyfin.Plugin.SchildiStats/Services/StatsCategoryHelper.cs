@@ -3,6 +3,7 @@ using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.SchildiStats.Models;
+using Jellyfin.Plugin.SchildiStats.Storage;
 using MediaBrowser.Controller.Entities;
 
 namespace Jellyfin.Plugin.SchildiStats.Services;
@@ -26,6 +27,24 @@ internal static class StatsCategoryHelper
         BaseItemKind.Book => "Book",
         _ => "Other"
     };
+
+    /// <summary>What a title ranks by: full viewings of a movie, episodes watched of a series, null for everything else.</summary>
+    public static int? Plays(string itemType, IEnumerable<StatsSessionRecord> sessions, Func<Guid, long?> runTimeTicks) => itemType switch
+    {
+        // Häppchen einer Sichtung ergeben zusammen eine; ab 90 % gilt ein Film als gesehen (wie Jellyfins Gesehen-Haken).
+        // ponytail: ohne Laufzeit zählt jeder angefangene Film einmal.
+        "Movie" => runTimeTicks(sessions.First().ItemId) is > 0 and var ticks
+            ? (int)((sessions.Sum(s => s.ActiveSeconds) / TimeSpan.FromTicks(ticks).TotalSeconds) + 0.1)
+            : 1,
+        "Series" => sessions.Select(s => (s.UserId, s.ItemId)).Distinct().Count(),
+        _ => null
+    };
+
+    /// <summary>Movies by full viewings (fewer sittings win a tie), series by episodes watched, everything else by time.</summary>
+    public static IEnumerable<TopItemDto> RankByPlays(this IEnumerable<TopItemDto> items) =>
+        items.OrderByDescending(x => x.Plays ?? 0)
+            .ThenBy(x => x.ItemType == "Movie" ? x.SessionCount : 0)
+            .ThenByDescending(x => x.TotalSeconds);
 
     public static void AddToBreakdown(StatsBreakdownDto target, string itemType, long seconds)
     {

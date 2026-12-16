@@ -160,7 +160,7 @@ public sealed class StatsReportService : IStatsReportService
         var span = Math.Clamp(days, 1, _config.Current.GetEffectiveMaxRangeDays());
         var now = _time.GetUtcNow();
         var sessions = await _store.GetSessionsAsync(target.Id, now.AddDays(-span), now, ct).ConfigureAwait(false);
-        var top = RankTitles(sessions).Take(Math.Clamp(limit, 1, 50)).ToList();
+        var top = TakePerType(RankTitles(sessions), limit).ToList();
         return StatsOperationResult<IReadOnlyList<TopItemDto>>.Ok(top);
     }
 
@@ -172,32 +172,37 @@ public sealed class StatsReportService : IStatsReportService
         // All users, but only as anonymous totals per title. Users who turned
         // tracking off have no sessions, so they are not counted.
         var sessions = await _store.GetSessionsAsync(null, now.AddDays(-span), now, ct).ConfigureAwait(false);
-        return RankTitles(sessions.Where(s => s.ItemType == "Movie" || (s.ItemType == "Episode" && s.SeriesId.HasValue)))
+        var visible = RankTitles(sessions.Where(s => s.ItemType == "Movie" || (s.ItemType == "Episode" && s.SeriesId.HasValue)))
             // Only titles the caller may see (library access, parental rating).
-            .Where(t => _libraryManager.GetItemById<BaseItem>(t.ItemId, caller) is not null)
-            .Take(Math.Clamp(limit, 1, 50))
-            .ToList();
+            .Where(t => _libraryManager.GetItemById<BaseItem>(t.ItemId, caller) is not null);
+        return TakePerType(visible, limit).ToList();
     }
 
-    /// <summary>Totals per title (episodes count toward their series), most watched first.</summary>
-    private static IEnumerable<TopItemDto> RankTitles(IEnumerable<StatsSessionRecord> sessions) =>
+    /// <summary>Totals per title (episodes count toward their series), ranked by <see cref="StatsCategoryHelper.RankByPlays"/>.</summary>
+    private IEnumerable<TopItemDto> RankTitles(IEnumerable<StatsSessionRecord> sessions) =>
         sessions
             .GroupBy(s => s.SeriesId ?? s.ItemId)
             .Select(g =>
             {
                 var sample = g.First();
+                var type = sample.SeriesId.HasValue ? "Series" : sample.ItemType;
                 return new TopItemDto
                 {
                     ItemId = g.Key,
                     Name = sample.SeriesName ?? sample.ItemName,
-                    ItemType = sample.SeriesId.HasValue ? "Series" : sample.ItemType,
+                    ItemType = type,
                     SeriesName = sample.SeriesName,
                     SeriesId = sample.SeriesId,
                     TotalSeconds = g.Sum(x => x.ActiveSeconds),
-                    SessionCount = g.Count()
+                    SessionCount = g.Count(),
+                    Plays = StatsCategoryHelper.Plays(type, g, id => _libraryManager.GetItemById(id)?.RunTimeTicks)
                 };
             })
-            .OrderByDescending(x => x.TotalSeconds);
+            .RankByPlays();
+
+    /// <summary>The limit applies per type: episode counts would otherwise push every movie out of the list.</summary>
+    private static IEnumerable<TopItemDto> TakePerType(IEnumerable<TopItemDto> ranked, int limit) =>
+        ranked.GroupBy(t => t.ItemType).SelectMany(g => g.Take(Math.Clamp(limit, 1, 50)));
 
     /// <inheritdoc />
     public async Task<StatsOperationResult<IReadOnlyList<StatsHistoryEntryDto>>> GetHistoryAsync(User caller, Guid? targetUserId, int days, int limit, CancellationToken ct)
