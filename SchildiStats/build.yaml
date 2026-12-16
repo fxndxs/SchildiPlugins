@@ -1,7 +1,7 @@
 ---
 name: "SchildiStats"
 guid: "4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60"
-version: "2.3.0.0"
+version: "2.4.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Live screen time tracking, SchildiBooks reading time, yearly/monthly Wrapped recaps, streaks, opt-in leaderboards, and optional daily quotas."
@@ -17,6 +17,6 @@ imagePath: "icon.png"
 artifacts:
 - "Jellyfin.Plugin.SchildiStats.dll"
 changelog: >
-  Release v2.3.0: GET /SchildiStats/Wrapped takes an optional media filter (video, music or books)
-  so each Schildi app can show its own recap, and always returns MediaSeconds (time per medium)
-  so a recap can point to the other ones.
+  Release v2.4.0: top lists rank movies by full viewings (watched time over runtime, 90 % counts
+  as seen; ties go to fewer sittings) and series by episodes watched instead of raw watch time.
+  Top items carry the new Plays field, and the TopItems/Trending limit now applies per type.
