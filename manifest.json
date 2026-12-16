@@ -63,6 +63,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiStats/icon.png",
     "versions": [
       {
+        "version": "2.2.0.0",
+        "changelog": "Release v2.2.0: new GET /SchildiStats/Trending (days, limit) ranks the movies and series all users watched longest in the window (\"trending now\" on the Schildi home screen). Episodes count toward their series, only titles the caller may see are listed, and only anonymous totals leave the server. Wrapped now also returns per-medium top lists (movies, series, songs, artists, albums, books), active time per month and distinct title/song/artist counts for the Schildi Wrapped story.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildistats-v2.2.0/SchildiStats_2.2.0.0.zip",
+        "checksum": "879884f7eeb296cf109eb087bf66d9f3",
+        "timestamp": "2026-12-16T16:51:19Z"
+      },
+      {
         "version": "2.1.0.0",
         "changelog": "Release v2.1.0: admins can import watch history from the official Playback Reporting plugin (button in the plugin settings, POST /SchildiStats/Import/PlaybackReporting). Time already tracked live is never counted twice and the import is safe to run again.",
         "targetAbi": "12.4.0.0",
