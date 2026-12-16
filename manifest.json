@@ -71,6 +71,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiStats/icon.png",
     "versions": [
       {
+        "version": "2.5.0.0",
+        "changelog": "Release v2.5.0: new GET /SchildiStats/Buddy finds the user whose year shares the most titles with yours (Jaccard over movies and series, episodes count toward their series), only among users who opted into the leaderboard and only from two shared titles on; returns 404 otherwise.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildistats-v2.5.0/SchildiStats_2.5.0.0.zip",
+        "checksum": "0d58918b6ff770fbafada09c1099926b",
+        "timestamp": "2026-12-16T22:35:59Z"
+      },
+      {
         "version": "2.4.0.0",
         "changelog": "Release v2.4.0: top lists rank movies by full viewings (watched time over runtime, 90 % counts as seen; ties go to fewer sittings) and series by episodes watched instead of raw watch time. Top items carry the new Plays field, and the TopItems/Trending limit now applies per type.",
         "targetAbi": "12.4.0.0",
