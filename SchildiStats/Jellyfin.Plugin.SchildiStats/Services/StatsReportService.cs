@@ -19,6 +19,9 @@ public interface IStatsReportService
     /// <summary>Gets top watched/read titles in the given window.</summary>
     Task<StatsOperationResult<IReadOnlyList<TopItemDto>>> GetTopItemsAsync(User caller, Guid? targetUserId, int days, int limit, CancellationToken ct);
 
+    /// <summary>Gets the most watched movies and series across all users in the given window, ranked by playback time.</summary>
+    Task<IReadOnlyList<TopItemDto>> GetTrendingAsync(User caller, int days, int limit, CancellationToken ct);
+
     /// <summary>Gets detailed recent sessions.</summary>
     Task<StatsOperationResult<IReadOnlyList<StatsHistoryEntryDto>>> GetHistoryAsync(User caller, Guid? targetUserId, int days, int limit, CancellationToken ct);
 
@@ -157,8 +160,28 @@ public sealed class StatsReportService : IStatsReportService
         var span = Math.Clamp(days, 1, _config.Current.GetEffectiveMaxRangeDays());
         var now = _time.GetUtcNow();
         var sessions = await _store.GetSessionsAsync(target.Id, now.AddDays(-span), now, ct).ConfigureAwait(false);
+        var top = RankTitles(sessions).Take(Math.Clamp(limit, 1, 50)).ToList();
+        return StatsOperationResult<IReadOnlyList<TopItemDto>>.Ok(top);
+    }
 
-        var top = sessions
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TopItemDto>> GetTrendingAsync(User caller, int days, int limit, CancellationToken ct)
+    {
+        var span = Math.Clamp(days, 1, _config.Current.GetEffectiveMaxRangeDays());
+        var now = _time.GetUtcNow();
+        // All users, but only as anonymous totals per title. Users who turned
+        // tracking off have no sessions, so they are not counted.
+        var sessions = await _store.GetSessionsAsync(null, now.AddDays(-span), now, ct).ConfigureAwait(false);
+        return RankTitles(sessions.Where(s => s.ItemType == "Movie" || (s.ItemType == "Episode" && s.SeriesId.HasValue)))
+            // Only titles the caller may see (library access, parental rating).
+            .Where(t => _libraryManager.GetItemById<BaseItem>(t.ItemId, caller) is not null)
+            .Take(Math.Clamp(limit, 1, 50))
+            .ToList();
+    }
+
+    /// <summary>Totals per title (episodes count toward their series), most watched first.</summary>
+    private static IEnumerable<TopItemDto> RankTitles(IEnumerable<StatsSessionRecord> sessions) =>
+        sessions
             .GroupBy(s => s.SeriesId ?? s.ItemId)
             .Select(g =>
             {
@@ -174,12 +197,7 @@ public sealed class StatsReportService : IStatsReportService
                     SessionCount = g.Count()
                 };
             })
-            .OrderByDescending(x => x.TotalSeconds)
-            .Take(Math.Clamp(limit, 1, 50))
-            .ToList();
-
-        return StatsOperationResult<IReadOnlyList<TopItemDto>>.Ok(top);
-    }
+            .OrderByDescending(x => x.TotalSeconds);
 
     /// <inheritdoc />
     public async Task<StatsOperationResult<IReadOnlyList<StatsHistoryEntryDto>>> GetHistoryAsync(User caller, Guid? targetUserId, int days, int limit, CancellationToken ct)

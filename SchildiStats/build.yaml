@@ -17,6 +17,7 @@ imagePath: "icon.png"
 artifacts:
 - "Jellyfin.Plugin.SchildiStats.dll"
 changelog: >
-  Release v2.1.0: admins can import watch history from the official Playback Reporting plugin
-  (button in the plugin settings, POST /SchildiStats/Import/PlaybackReporting). Time already
-  tracked live is never counted twice and the import is safe to run again.
+  Release v2.2.0: new GET /SchildiStats/Trending (days, limit) ranks the movies and series all
+  users watched longest in the window ("trending now" on the Schildi home screen). Episodes count
+  toward their series, only titles the caller may see are listed, and only anonymous totals leave
+  the server.

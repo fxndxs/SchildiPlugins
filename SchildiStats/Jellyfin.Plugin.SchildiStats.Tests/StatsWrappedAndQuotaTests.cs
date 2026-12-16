@@ -5,6 +5,8 @@ using Jellyfin.Plugin.SchildiStats.Models;
 using Jellyfin.Plugin.SchildiStats.Services;
 using Jellyfin.Plugin.SchildiStats.Storage;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
 using Moq;
@@ -65,6 +67,49 @@ public sealed class StatsWrappedAndQuotaTests
         Assert.Equal(300, deltas.First(d => d.UtcDate == new DateOnly(2026, 12, 13)).AddedSeconds);
         Assert.Equal(300, deltas.First(d => d.UtcDate == new DateOnly(2026, 12, 14)).AddedSeconds);
         Assert.Equal(600, s.TotalActiveSeconds);
+    }
+
+    [Fact]
+    public async Task Trending_RanksTitlesAcrossUsersByPlaybackTime()
+    {
+        using var path = new TempStatsPath();
+        using var statsStore = new JsonStatsStore(path);
+        var time = new FakeStatsTime(new DateTimeOffset(2026, 12, 13, 22, 30, 0, TimeSpan.Zero));
+        var cfg = new StaticStatsConfig(new PluginConfiguration());
+        var alex = MakeUser("Alex");
+        var max = MakeUser("Max");
+        var movie = new Movie { Id = Guid.NewGuid(), Name = "Dune" };
+        var series = new Series { Id = Guid.NewGuid(), Name = "Severance" };
+        var hidden = Guid.NewGuid();
+        var library = new Mock<ILibraryManager>();
+        library.Setup(l => l.GetItemById<BaseItem>(movie.Id, It.IsAny<User>())).Returns(movie);
+        library.Setup(l => l.GetItemById<BaseItem>(series.Id, It.IsAny<User>())).Returns(series);
+        var svc = new StatsReportService(new Mock<IUserManager>().Object, library.Object, statsStore, cfg, new EmptyLiveProvider(), time);
+
+        async Task Add(User user, Guid itemId, string type, long seconds, Guid? seriesId = null, int daysAgo = 1)
+        {
+            var end = time.GetUtcNow().AddDays(-daysAgo);
+            await statsStore.AddSessionAsync(new StatsSessionRecord
+            {
+                Id = Guid.NewGuid(), UserId = user.Id, ItemId = itemId, ItemName = "x", ItemType = type,
+                SeriesId = seriesId, SeriesName = seriesId.HasValue ? "Severance" : null,
+                ActiveSeconds = seconds, StartedAtUtc = end.AddSeconds(-seconds), EndedAtUtc = end
+            }, alsoAddDailyDelta: false, CancellationToken.None);
+        }
+
+        await Add(alex, movie.Id, "Movie", 7200);
+        await Add(alex, Guid.NewGuid(), "Episode", 3000, series.Id);
+        await Add(max, Guid.NewGuid(), "Episode", 3000, series.Id);       // both users: 100 min on the series
+        await Add(max, Guid.NewGuid(), "Audio", 99999);                   // audiobooks are not trending titles
+        await Add(max, hidden, "Movie", 99999);                           // caller may not see it
+        await Add(max, movie.Id, "Movie", 99999, daysAgo: 40);            // outside the window
+
+        var trending = await svc.GetTrendingAsync(alex, 30, 10, CancellationToken.None);
+
+        Assert.Equal([movie.Id, series.Id], trending.Select(t => t.ItemId));
+        Assert.Equal(7200, trending[0].TotalSeconds);
+        Assert.Equal(6000, trending[1].TotalSeconds);
+        Assert.Equal("Series", trending[1].ItemType);
     }
 
     [Fact]

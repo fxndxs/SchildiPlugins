@@ -54,6 +54,19 @@ public sealed class StatsReportController : ControllerBase
         return ControllerAuthHelper.ToActionResult(this, await _service.GetTopItemsAsync(user, userId, days, limit, ct).ConfigureAwait(false));
     }
 
+    /// <summary>Gets the most watched movies and series across all users ("trending now"), ranked by playback time.</summary>
+    [HttpGet("Trending")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<TopItemDto>>> Trending(
+        [FromQuery] int days = 30,
+        [FromQuery] int limit = 20,
+        CancellationToken ct = default)
+    {
+        var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
+        if (user is null) return Unauthorized();
+        return Ok(await _service.GetTrendingAsync(user, days, limit, ct).ConfigureAwait(false));
+    }
+
     /// <summary>Gets recent detailed sessions.</summary>
     [HttpGet("History")]
     [ProducesResponseType(StatusCodes.Status200OK)]
