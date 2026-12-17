@@ -71,6 +71,9 @@ public sealed class StatsSessionRecord
 
     /// <summary>Gets or sets whether this record originated from native UserData backfill.</summary>
     public bool IsBackfilled { get; set; }
+
+    /// <summary>Gets or sets whether playback stopped at the end (Jellyfin's played-to-completion); false for imported history.</summary>
+    public bool ReachedEnd { get; set; }
 }
 
 /// <summary>Per-user privacy overrides for SchildiStats.</summary>

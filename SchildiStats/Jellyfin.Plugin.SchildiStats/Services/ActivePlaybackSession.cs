@@ -115,7 +115,7 @@ internal sealed class ActivePlaybackSession
         return deltas;
     }
 
-    public StatsSessionRecord ToCompletedRecord(DateTimeOffset endedAtUtc) => new()
+    public StatsSessionRecord ToCompletedRecord(DateTimeOffset endedAtUtc, bool reachedEnd) => new()
     {
         Id = Guid.NewGuid(),
         UserId = UserId,
@@ -128,7 +128,8 @@ internal sealed class ActivePlaybackSession
         ActiveSeconds = TotalActiveSeconds,
         StartedAtUtc = StartedAtUtc,
         EndedAtUtc = endedAtUtc,
-        ClientName = ClientName
+        ClientName = ClientName,
+        ReachedEnd = reachedEnd
     };
 
     private void AccumulateAcrossMidnight(DateTimeOffset fromUtc, DateTimeOffset toUtc)

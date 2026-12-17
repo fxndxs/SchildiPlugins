@@ -119,7 +119,7 @@ public sealed class PlaybackSessionTracker : IHostedService, ILiveWatchtimeProvi
         _ = RunSafelyAsync(() => HandleProgressAsync(e, isStart: false));
 
     private void OnPlaybackStopped(object? sender, PlaybackStopEventArgs e) =>
-        _ = RunSafelyAsync(() => HandleStopAsync(e.Session?.Id));
+        _ = RunSafelyAsync(() => HandleStopAsync(e.Session?.Id, e.PlayedToCompletion ? e.Item?.Id : null));
 
     private void OnSessionEnded(object? sender, SessionEventArgs e) =>
         _ = RunSafelyAsync(() => HandleStopAsync(e.SessionInfo?.Id));
@@ -194,7 +194,7 @@ public sealed class PlaybackSessionTracker : IHostedService, ILiveWatchtimeProvi
         }
     }
 
-    internal async Task HandleStopAsync(string? sessionId)
+    internal async Task HandleStopAsync(string? sessionId, Guid? completedItemId = null)
     {
         if (string.IsNullOrEmpty(sessionId)) return;
         var now = _time.GetUtcNow();
@@ -209,7 +209,7 @@ public sealed class PlaybackSessionTracker : IHostedService, ILiveWatchtimeProvi
             {
                 if (_active.Remove(key, out var tracker))
                 {
-                    await FinalizeTrackerLockedAsync(tracker, now, minSec, deltas).ConfigureAwait(false);
+                    await FinalizeTrackerLockedAsync(tracker, now, minSec, deltas, tracker.ItemId == completedItemId).ConfigureAwait(false);
                 }
             }
         }
@@ -284,12 +284,13 @@ public sealed class PlaybackSessionTracker : IHostedService, ILiveWatchtimeProvi
         ActivePlaybackSession tracker,
         DateTimeOffset endUtc,
         int minSec,
-        List<DailyWatchtimeDelta> deltas)
+        List<DailyWatchtimeDelta> deltas,
+        bool reachedEnd = false)
     {
         tracker.Advance(endUtc, isPaused: true, TimeSpan.FromSeconds(_config.Current.GetEffectiveStaleTimeoutSeconds()));
         if (tracker.TotalActiveSeconds < minSec) return;
         deltas.AddRange(tracker.TakeFlushDeltas(minSec));
-        await _store.AddSessionAsync(tracker.ToCompletedRecord(endUtc), alsoAddDailyDelta: false, CancellationToken.None).ConfigureAwait(false);
+        await _store.AddSessionAsync(tracker.ToCompletedRecord(endUtc, reachedEnd), alsoAddDailyDelta: false, CancellationToken.None).ConfigureAwait(false);
     }
 
     private static List<Guid> CollectUserIds(PlaybackProgressEventArgs e, bool includeAdditional)

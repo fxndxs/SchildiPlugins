@@ -190,13 +190,13 @@ public sealed class StatsWrappedAndQuotaTests
 
         var chunked = MovieOf(2);      // one viewing in four bites (+ a bit of rewinding)
         for (var i = 0; i < 4; i++) await Add(chunked, "Movie", 1850);
-        var twice = MovieOf(80 / 60.0); // short, but watched twice
-        await Add(twice, "Movie", 4800);
-        await Add(twice, "Movie", 4800);
+        var twice = MovieOf(80 / 60.0); // short, but watched twice, each time stopped at the credits (90 %)
+        await Add(twice, "Movie", 4320);
+        await Add(twice, "Movie", 4320);
         var long3h = MovieOf(3);       // longest time, seen once in one sitting
         await Add(long3h, "Movie", 10800);
-        var dropped = MovieOf(3);      // more time than the chunked one, but never finished
-        await Add(dropped, "Movie", 9000);
+        var dropped = MovieOf(3);      // started, stopped before the middle
+        await Add(dropped, "Movie", 5000);
         var binged = Guid.NewGuid();   // three episodes
         foreach (var _ in Enumerable.Range(0, 3)) await Add(Guid.NewGuid(), "Episode", 1200, binged);
         var rewatched = Guid.NewGuid(); // one episode, three times: more time, fewer episodes
@@ -209,6 +209,32 @@ public sealed class StatsWrappedAndQuotaTests
         Assert.Equal([2, 1, 1, 0], wrapped.TopMovies.Select(m => m.Plays ?? -1));
         Assert.Equal([binged, rewatched], wrapped.TopSeries.Select(s => s.ItemId));
         Assert.Equal([3, 1], wrapped.TopSeries.Select(s => s.Plays ?? -1));
+    }
+
+    [Theory]
+    [InlineData(new[] { 0.9, 0.9 }, false, 2)]              // twice, stopped at the credits
+    [InlineData(new[] { 0.26, 0.26, 0.26, 0.26 }, false, 1)] // once in four bites
+    [InlineData(new[] { 0.6, 0.6 }, true, 2)]               // twice at 1.5×, both to the end
+    [InlineData(new[] { 0.6, 0.6 }, false, 1)]              // the same in imported history: no end marker
+    [InlineData(new[] { 1.0, 0.3, 0.3, 0.3 }, false, 2)]    // once in one sitting, once in bites
+    [InlineData(new[] { 0.13 }, false, 0)]                  // only started
+    public void Viewings_CountFullViewingsFromWatchTime(double[] shares, bool reachedEnd, int expected)
+    {
+        var start = new DateTimeOffset(2026, 1, 1, 20, 0, 0, TimeSpan.Zero);
+        var sessions = shares.Select((share, i) => new StatsSessionRecord
+        {
+            ActiveSeconds = (long)(share * 6000), StartedAtUtc = start.AddDays(i), ReachedEnd = reachedEnd
+        });
+        Assert.Equal(expected, StatsCategoryHelper.Viewings(sessions, 6000));
+    }
+
+    [Fact]
+    public void Viewings_WatchingOnlyTheEndingAgainDoesNotCount()
+    {
+        var start = new DateTimeOffset(2026, 1, 1, 20, 0, 0, TimeSpan.Zero);
+        StatsSessionRecord Sitting(double share, int day) =>
+            new() { ActiveSeconds = (long)(share * 6000), StartedAtUtc = start.AddDays(day), ReachedEnd = true };
+        Assert.Equal(1, StatsCategoryHelper.Viewings([Sitting(1.0, 0), Sitting(0.1, 1)], 6000));
     }
 
     [Fact]

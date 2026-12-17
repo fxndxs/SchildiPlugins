@@ -31,14 +31,40 @@ internal static class StatsCategoryHelper
     /// <summary>What a title ranks by: full viewings of a movie, episodes watched of a series, null for everything else.</summary>
     public static int? Plays(string itemType, IEnumerable<StatsSessionRecord> sessions, Func<Guid, long?> runTimeTicks) => itemType switch
     {
-        // Häppchen einer Sichtung ergeben zusammen eine; ab 90 % gilt ein Film als gesehen (wie Jellyfins Gesehen-Haken).
         // ponytail: ohne Laufzeit zählt jeder angefangene Film einmal.
         "Movie" => runTimeTicks(sessions.First().ItemId) is > 0 and var ticks
-            ? (int)((sessions.Sum(s => s.ActiveSeconds) / TimeSpan.FromTicks(ticks).TotalSeconds) + 0.1)
+            ? sessions.GroupBy(s => s.UserId).Sum(u => Viewings(u, TimeSpan.FromTicks(ticks).TotalSeconds))
             : 1,
         "Series" => sessions.Select(s => (s.UserId, s.ItemId)).Distinct().Count(),
         _ => null
     };
+
+    /// <summary>
+    /// Full viewings of one movie by one user. Watch time is not position: credits, faster playback and skipped logos
+    /// keep a whole viewing below the runtime. A sitting that reached the end (Jellyfin's played-to-completion) or lasted
+    /// two thirds of the runtime closes a viewing, if half the runtime came together since the last one (watching only the
+    /// ending again does not count). Bites without such a sitting count together from two thirds of the runtime.
+    /// </summary>
+    internal static int Viewings(IEnumerable<StatsSessionRecord> sessions, double runtimeSeconds)
+    {
+        const double Viewing = 2.0 / 3;
+        var plays = 0;
+        var open = 0.0;
+        foreach (var s in sessions.OrderBy(s => s.StartedAtUtc))
+        {
+            var share = s.ActiveSeconds / runtimeSeconds;
+            open += share;
+            if ((s.ReachedEnd || share >= Viewing) && open >= 0.5)
+            {
+                // Was sich vorher ohne Abschluss angesammelt hat (alter Verlauf in Häppchen), zählt mit.
+                plays += Math.Max(1, (int)(open + 1 - Viewing));
+                open = 0;
+            }
+        }
+
+        // ponytail: zweimal bis zum Abspann bei 1,5× (je ~60 % Zeit) ergibt im alten Verlauf ohne Ende-Merker nur eine Sichtung.
+        return plays + (int)(open + 1 - Viewing);
+    }
 
     /// <summary>Movies by full viewings (fewer sittings win a tie), series by episodes watched, everything else by time.</summary>
     public static IEnumerable<TopItemDto> RankByPlays(this IEnumerable<TopItemDto> items) =>
