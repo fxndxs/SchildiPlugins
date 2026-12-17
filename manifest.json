@@ -71,6 +71,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiStats/icon.png",
     "versions": [
       {
+        "version": "2.6.0.0",
+        "changelog": "Release v2.6.0: new admin import \"Estimate from Jellyfin watched status\" (POST /SchildiStats/Import/JellyfinPlayed) fills history older than SchildiStats, e.g. after Playback Reporting deleted it: runtime \u00d7 play count per watched title on its last-played date, only before a user's earliest entry and once per user.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildistats-v2.6.0/SchildiStats_2.6.0.0.zip",
+        "checksum": "1a2aa3d5050e5ea05de92884aba61403",
+        "timestamp": "2026-12-17T00:14:24Z"
+      },
+      {
         "version": "2.5.0.0",
         "changelog": "Release v2.5.0: new GET /SchildiStats/Buddy finds the user whose year shares the most titles with yours (Jaccard over movies and series, episodes count toward their series), only among users who opted into the leaderboard and only from two shared titles on; returns 404 otherwise.",
         "targetAbi": "12.4.0.0",
