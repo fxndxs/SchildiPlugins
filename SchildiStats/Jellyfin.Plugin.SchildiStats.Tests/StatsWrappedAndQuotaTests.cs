@@ -61,6 +61,15 @@ public sealed class StatsWrappedAndQuotaTests
         Assert.True(DateTimeOffset.UtcNow.AddDays(-cfg.GetEffectiveRetentionDays()).Year < 1950);
         Assert.True(cfg.GetEffectiveMaxRangeDays() > 36000);
         Assert.Equal(30, new PluginConfiguration { SessionRetentionDays = 5 }.GetEffectiveRetentionDays());
+        Assert.Equal(0, new PluginConfiguration().SessionRetentionDays);
+
+        // Gespeicherte alte Standardwerte werden einmal auf „ohne Grenze“ umgestellt, danach nie wieder.
+        var old = new PluginConfiguration { MaxRangeDays = 365, SessionRetentionDays = 730 };
+        Assert.True(old.ApplyNoLimitDefaults());
+        Assert.Equal((0, 0), (old.MaxRangeDays, old.SessionRetentionDays));
+        old.SessionRetentionDays = 730;
+        Assert.False(old.ApplyNoLimitDefaults());
+        Assert.Equal(730, old.SessionRetentionDays);
     }
 
     [Fact]

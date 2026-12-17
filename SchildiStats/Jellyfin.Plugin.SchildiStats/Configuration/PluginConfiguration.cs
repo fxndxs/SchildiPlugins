@@ -33,13 +33,29 @@ public class PluginConfiguration : BasePluginConfiguration
     public int MinPlaybackSeconds { get; set; } = 15;
 
     /// <summary>Gets or sets maximum reportable range in days (at least 7, 0 = no limit).</summary>
-    public int MaxRangeDays { get; set; } = 365;
+    public int MaxRangeDays { get; set; }
 
     /// <summary>Gets or sets session history retention in days (at least 30, 0 = keep forever).</summary>
-    public int SessionRetentionDays { get; set; } = 730;
+    public int SessionRetentionDays { get; set; }
+
+    /// <summary>Gets or sets whether <see cref="ApplyNoLimitDefaults"/> already ran for this configuration.</summary>
+    public bool NoLimitDefaultsApplied { get; set; }
 
     /// <summary>Gets or sets stale-session timeout in seconds (60–1800).</summary>
     public int StaleSessionTimeoutSeconds { get; set; } = 300;
+
+    /// <summary>
+    /// Switches an existing configuration still on the old defaults (365 / 730 days) to "no limit", once.
+    /// ponytail: a deliberately chosen 365 or 730 is switched too; it can simply be set again afterwards.
+    /// </summary>
+    /// <returns>True when the configuration changed and needs saving.</returns>
+    public bool ApplyNoLimitDefaults()
+    {
+        if (NoLimitDefaultsApplied) return false;
+        if (MaxRangeDays == 365) MaxRangeDays = 0;
+        if (SessionRetentionDays == 730) SessionRetentionDays = 0;
+        return NoLimitDefaultsApplied = true;
+    }
 
     /// <summary>Gets clamped effective minimum playback seconds.</summary>
     public int GetEffectiveMinPlaybackSeconds() => Math.Clamp(MinPlaybackSeconds, 5, 300);

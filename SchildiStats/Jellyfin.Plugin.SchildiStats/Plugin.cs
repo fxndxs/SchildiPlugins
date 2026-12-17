@@ -17,6 +17,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
+        if (Configuration.ApplyNoLimitDefaults()) SaveConfiguration();
     }
 
     /// <summary>Gets the active plugin instance.</summary>
