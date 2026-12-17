@@ -71,6 +71,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiStats/icon.png",
     "versions": [
       {
+        "version": "2.6.2.0",
+        "changelog": "Release v2.6.2: keep forever / no limit (0) is now the default for session retention and report span. A configuration still on the old defaults (365 / 730 days) is switched once on startup.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildistats-v2.6.2/SchildiStats_2.6.2.0.zip",
+        "checksum": "b0d8d37d21a1b192364d91b515e923ae",
+        "timestamp": "2026-12-17T00:26:46Z"
+      },
+      {
         "version": "2.6.1.0",
         "changelog": "Release v2.6.1: session retention and report span have no upper cap anymore; 0 means keep forever / no limit (minimums 30 and 7 days stay). The settings page no longer turns 0 back into the default.",
         "targetAbi": "12.4.0.0",
