@@ -24,6 +24,9 @@
                 <p class="fieldDescription">Takes over the history recorded by the official Playback Reporting plugin (playback_reporting.db). Safe to run again: nothing is counted twice, and per user only history from before SchildiStats started tracking them is imported. Users who turned tracking off are skipped.</p>
                 <button is="emby-button" type="button" id="ImportPlaybackReporting" class="raised block"><span>Import from Playback Reporting</span></button>
                 <p class="fieldDescription" id="ImportPlaybackReportingResult"></p>
+                <p class="fieldDescription" style="margin-top:1.5em;">Estimates older history from Jellyfin's own watched status, e.g. after Playback Reporting deleted it. Each watched or started title counts runtime × play count on its last-played date, so totals and rankings are close but the timeline is rough. Only fills the time before a user's earliest SchildiStats entry and runs once per user. Raise the session retention above first, or sessions older than it are pruned (daily totals stay).</p>
+                <button is="emby-button" type="button" id="ImportJellyfinPlayed" class="raised block"><span>Estimate from Jellyfin watched status</span></button>
+                <p class="fieldDescription" id="ImportJellyfinPlayedResult"></p>
             </div>
         </div></div>
         <script type="text/javascript">
@@ -41,16 +44,18 @@
                         Dashboard.hideLoadingMsg();
                     });
                 });
-                page.querySelector("#ImportPlaybackReporting").addEventListener("click", function () {
-                    var out = page.querySelector("#ImportPlaybackReportingResult");
-                    out.textContent = "";
-                    Dashboard.showLoadingMsg();
-                    ApiClient.ajax({ type: "POST", url: ApiClient.getUrl("SchildiStats/Import/PlaybackReporting"), dataType: "json" }).then(function (r) {
-                        Dashboard.hideLoadingMsg();
-                        out.textContent = r.Error ? r.Error : ("Imported " + r.Imported + " of " + r.Rows + " entries.");
-                    }, function () {
-                        Dashboard.hideLoadingMsg();
-                        out.textContent = "Import failed – see the server log.";
+                ["PlaybackReporting", "JellyfinPlayed"].forEach(function (source) {
+                    page.querySelector("#Import" + source).addEventListener("click", function () {
+                        var out = page.querySelector("#Import" + source + "Result");
+                        out.textContent = "";
+                        Dashboard.showLoadingMsg();
+                        ApiClient.ajax({ type: "POST", url: ApiClient.getUrl("SchildiStats/Import/" + source), dataType: "json" }).then(function (r) {
+                            Dashboard.hideLoadingMsg();
+                            out.textContent = r.Error ? r.Error : ("Imported " + r.Imported + " of " + r.Rows + " entries.");
+                        }, function () {
+                            Dashboard.hideLoadingMsg();
+                            out.textContent = "Import failed – see the server log.";
+                        });
                     });
                 });
                 page.querySelector("#SchildiStatsConfigForm").addEventListener("submit", function (e) {

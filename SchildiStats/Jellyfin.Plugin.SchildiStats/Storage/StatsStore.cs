@@ -17,6 +17,13 @@ public interface IStatsStore
     /// <returns>The number of sessions actually added.</returns>
     Task<int> ImportSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct);
 
+    /// <summary>
+    /// Adds estimated sessions (with their daily buckets) that end before a user's earliest known session.
+    /// Runs once per user, so pruning old sessions never lets a second run count them twice.
+    /// </summary>
+    /// <returns>The number of sessions actually added.</returns>
+    Task<int> ImportEstimatedSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct);
+
     /// <summary>Gets daily buckets for a user (or all users when null) within date bounds.</summary>
     Task<IReadOnlyList<DailyBucketRecord>> GetDailyBucketsAsync(Guid? userId, DateOnly from, DateOnly to, CancellationToken ct);
 
@@ -101,6 +108,26 @@ public sealed class JsonStatsStore : IStatsStore, IDisposable
         }, ct);
 
     /// <inheritdoc />
+    public Task<int> ImportEstimatedSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct) =>
+        _file.UpdateAsync(s =>
+        {
+            var earliest = s.Sessions.GroupBy(x => x.UserId).ToDictionary(g => g.Key, g => g.Min(x => x.StartedAtUtc));
+            var added = 0;
+            foreach (var session in sessions)
+            {
+                if (s.EstimatedImported.Contains(session.UserId)) continue;
+                if (earliest.TryGetValue(session.UserId, out var cutoff) && session.EndedAtUtc > cutoff) continue;
+                s.Sessions.Add(session);
+                var dateKey = DateOnly.FromDateTime(session.EndedAtUtc.UtcDateTime).ToString("yyyy-MM-dd");
+                UpsertBucket(s, session.UserId, dateKey, session.ItemType, session.ActiveSeconds, 1);
+                added++;
+            }
+
+            s.EstimatedImported.UnionWith(sessions.Select(x => x.UserId));
+            return (added, true);
+        }, ct);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<DailyBucketRecord>> GetDailyBucketsAsync(Guid? userId, DateOnly from, DateOnly to, CancellationToken ct) =>
         _file.ReadAsync<IReadOnlyList<DailyBucketRecord>>(s =>
         {
@@ -178,5 +205,8 @@ public sealed class JsonStatsStore : IStatsStore, IDisposable
 
         /// <summary>Per user: newest Playback Reporting start already imported (MaxValue = never again).</summary>
         public Dictionary<Guid, DateTimeOffset> BackfilledThrough { get; set; } = [];
+
+        /// <summary>Users whose estimate from Jellyfin's watched status was already taken (once per user).</summary>
+        public HashSet<Guid> EstimatedImported { get; set; } = [];
     }
 }

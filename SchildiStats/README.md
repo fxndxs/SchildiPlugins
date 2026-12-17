@@ -35,4 +35,5 @@ Statistik-, Bildschirmzeit-, Lesezeit- und Wrapped-Plugin für Jellyfin-Server (
 | `GET` | `/SchildiStats/Buddy` | Wer im Jahr am ähnlichsten geschaut hat – nur unter Nutzern der Bestenliste, sonst 404 (optional `year`, `media`) |
 | `GET` | `/SchildiStats/Leaderboard` | Freiwillige Server-Bestenliste |
 | `POST` | `/SchildiStats/Import/PlaybackReporting` | Admin: Verlauf aus dem offiziellen Playback-Reporting-Plugin übernehmen (Knopf in den Plugin-Einstellungen, wiederholbar ohne Doppelzählung) |
+| `POST` | `/SchildiStats/Import/JellyfinPlayed` | Admin: älteren Verlauf aus Jellyfins Gesehen-Status schätzen (Laufzeit × Wiedergaben am Datum der letzten Wiedergabe; nur vor dem ersten SchildiStats-Eintrag, einmal je Nutzer) |
 | `GET` / `PUT` / `POST` | `/SchildiStats/Quota` · `/Quotas/{userId}` · `/Bonus` | Tageskontingente prüfen, setzen & Bonusminuten vergeben |

@@ -26,5 +26,6 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<IWrappedService, WrappedService>();
         serviceCollection.AddSingleton<IQuotaService, QuotaService>();
         serviceCollection.AddSingleton<PlaybackReportingImporter>();
+        serviceCollection.AddSingleton<JellyfinPlayedImporter>();
     }
 }

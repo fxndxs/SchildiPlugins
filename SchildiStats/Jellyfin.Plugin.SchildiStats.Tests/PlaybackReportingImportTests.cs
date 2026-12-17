@@ -1,7 +1,11 @@
 using Jellyfin.Plugin.SchildiStats.Configuration;
 using Jellyfin.Plugin.SchildiStats.Services;
 using Jellyfin.Plugin.SchildiStats.Storage;
+using Jellyfin.Database.Implementations.Entities;
 using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using Microsoft.Data.Sqlite;
 using Moq;
@@ -64,6 +68,51 @@ public sealed class PlaybackReportingImportTests
         Assert.Equal(0, second.Imported);
         var buckets = await store.GetDailyBucketsAsync(null, DateOnly.MinValue, DateOnly.MaxValue, CancellationToken.None);
         Assert.Equal(600 + 5400 + 2400, buckets.Sum(b => b.TotalSeconds));
+    }
+
+    [Fact]
+    public async Task JellyfinWatchedStatus_FillsOnlyTheTimeBeforeKnownHistory_OncePerUser()
+    {
+        using var data = new TempStatsPath();
+        var store = new JsonStatsStore(data);
+        var user = new User("Finn", "default", "default");
+        var liveStart = new DateTimeOffset(2026, 9, 15, 20, 0, 0, TimeSpan.Zero);
+        await store.AddSessionAsync(new StatsSessionRecord
+        {
+            Id = Guid.NewGuid(), UserId = user.Id, ItemId = Guid.NewGuid(), ItemName = "Recent", ItemType = "Movie",
+            ActiveSeconds = 600, StartedAtUtc = liveStart, EndedAtUtc = liveStart.AddMinutes(10)
+        }, alsoAddDailyDelta: true, CancellationToken.None);
+
+        var twoHours = TimeSpan.FromHours(2).Ticks;
+        var oldMovie = new Movie { Id = Guid.NewGuid(), Name = "Dune", RunTimeTicks = twoHours };
+        var newMovie = new Movie { Id = Guid.NewGuid(), Name = "Covered", RunTimeTicks = twoHours };
+        var episode = new Episode { Id = Guid.NewGuid(), Name = "Pilot", RunTimeTicks = twoHours };
+        var library = new Mock<ILibraryManager>();
+        library.Setup(l => l.GetItemList(It.Is<InternalItemsQuery>(q => q.IsPlayed == true))).Returns([oldMovie, newMovie]);
+        library.Setup(l => l.GetItemList(It.Is<InternalItemsQuery>(q => q.IsResumable == true))).Returns([episode]);
+        var userData = new Mock<IUserDataManager>();
+        userData.Setup(u => u.GetUserDataBatch(It.IsAny<IReadOnlyList<BaseItem>>(), user)).Returns(new Dictionary<Guid, UserItemData>
+        {
+            [oldMovie.Id] = new() { Key = "a", Played = true, PlayCount = 2, LastPlayedDate = new DateTime(2026, 3, 1, 21, 0, 0, DateTimeKind.Utc) },
+            [newMovie.Id] = new() { Key = "b", Played = true, PlayCount = 1, LastPlayedDate = new DateTime(2026, 10, 1, 21, 0, 0, DateTimeKind.Utc) },
+            [episode.Id] = new() { Key = "c", PlaybackPositionTicks = TimeSpan.FromMinutes(20).Ticks, LastPlayedDate = new DateTime(2026, 5, 2, 20, 0, 0) }
+        });
+        var users = new Mock<IUserManager>();
+        users.Setup(u => u.GetUsers()).Returns([user]);
+        var importer = new JellyfinPlayedImporter(users.Object, library.Object, userData.Object, store, new StaticStatsConfig(new PluginConfiguration()));
+
+        var first = await importer.ImportAsync(CancellationToken.None);
+        Assert.Equal(3, first.Rows);
+        Assert.Equal(2, first.Imported); // October is already SchildiStats' own time
+        var sessions = await store.GetSessionsAsync(user.Id, DateTimeOffset.MinValue, DateTimeOffset.MaxValue, CancellationToken.None);
+        Assert.Contains(sessions, s => s.ItemId == oldMovie.Id && s.ActiveSeconds == 4 * 3600 && s.IsBackfilled);
+        Assert.Contains(sessions, s => s.ItemId == episode.Id && s.ActiveSeconds == 20 * 60 && s.ItemType == "Episode");
+
+        // Old sessions get pruned later; a second run must not count them again.
+        await store.PruneSessionsAsync(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero), CancellationToken.None);
+        Assert.Equal(0, (await importer.ImportAsync(CancellationToken.None)).Imported);
+        var buckets = await store.GetDailyBucketsAsync(null, DateOnly.MinValue, DateOnly.MaxValue, CancellationToken.None);
+        Assert.Equal(600 + (4 * 3600) + (20 * 60), buckets.Sum(b => b.TotalSeconds));
     }
 
     [Fact]
