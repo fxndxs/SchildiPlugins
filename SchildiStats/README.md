@@ -3,7 +3,7 @@
 # SchildiStats
 
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-12.4%2B-00A4DC?style=flat-square&logo=jellyfin&logoColor=white)](https://jellyfin.org)
-[![Version](https://img.shields.io/badge/Version-2.7.1-2EA043?style=flat-square)](../manifest.json)
+[![Version](https://img.shields.io/badge/Version-2.7.2-2EA043?style=flat-square)](../manifest.json)
 [![Route](https://img.shields.io/badge/API-%2FSchildiStats-F59E0B?style=flat-square)](#wichtige-endpunkte)
 
 Statistik-, Bildschirmzeit-, Lesezeit- und Wrapped-Plugin für Jellyfin-Server (GUID `4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60`).
