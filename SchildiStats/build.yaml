@@ -1,7 +1,7 @@
 ---
 name: "SchildiStats"
 guid: "4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60"
-version: "2.7.0.0"
+version: "2.7.1.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Live screen time tracking, SchildiBooks reading time, yearly/monthly Wrapped recaps, streaks, opt-in leaderboards, and optional daily quotas."
@@ -17,7 +17,7 @@ imagePath: "icon.png"
 artifacts:
 - "Jellyfin.Plugin.SchildiStats.dll"
 changelog: >
-  Release v2.7.0: new Backup section in the settings. Export to file (GET /SchildiStats/Export)
-  downloads all SchildiStats data as JSON; Restore from file (POST /SchildiStats/Import/File)
-  replaces it with such an export, rejects other JSON and keeps the old state as
-  stats.json.before-restore.
+  Release v2.7.1: the estimate from Jellyfin's watched status counts each title as one viewing
+  (Jellyfin's play count counts every start and resume), leaves out titles ticked off by hand in
+  bulk (three or more ending in the same minute), and running it again replaces the earlier
+  estimate including its share of the daily totals.
