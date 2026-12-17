@@ -71,6 +71,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiStats/icon.png",
     "versions": [
       {
+        "version": "2.7.2.0",
+        "changelog": "Release v2.7.2: top movies rank by full viewings counted per sitting (a sitting that reached the end or lasted two thirds of the runtime), so stopping at the credits or watching faster no longer loses a viewing. Ties go to the user's taste (favorite, then thumbs up, then nothing, then thumbs down), then fewer sittings, then time. Movies only started are no longer top movies.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildistats-v2.7.2/SchildiStats_2.7.2.0.zip",
+        "checksum": "b8dfe584ee11937fd3ecd024b8aad2d0",
+        "timestamp": "2026-12-17T01:05:21Z"
+      },
+      {
         "version": "2.7.1.0",
         "changelog": "Release v2.7.1: the estimate from Jellyfin's watched status counts each title as one viewing (Jellyfin's play count counts every start and resume), leaves out titles ticked off by hand in bulk (three or more ending in the same minute), and running it again replaces the earlier estimate including its share of the daily totals.",
         "targetAbi": "12.4.0.0",
