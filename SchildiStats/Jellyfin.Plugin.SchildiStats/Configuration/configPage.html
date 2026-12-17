@@ -24,7 +24,7 @@
                 <p class="fieldDescription">Takes over the history recorded by the official Playback Reporting plugin (playback_reporting.db). Safe to run again: nothing is counted twice, and per user only history from before SchildiStats started tracking them is imported. Users who turned tracking off are skipped.</p>
                 <button is="emby-button" type="button" id="ImportPlaybackReporting" class="raised block"><span>Import from Playback Reporting</span></button>
                 <p class="fieldDescription" id="ImportPlaybackReportingResult"></p>
-                <p class="fieldDescription" style="margin-top:1.5em;">Estimates older history from Jellyfin's own watched status, e.g. after Playback Reporting deleted it. Each watched or started title counts runtime × play count on its last-played date, so totals and rankings are close but the timeline is rough. Only fills the time before a user's earliest SchildiStats entry and runs once per user. With a session retention above other than 0 (keep forever), older sessions are pruned (daily totals stay).</p>
+                <p class="fieldDescription" style="margin-top:1.5em;">Estimates older history from Jellyfin's own watched status, e.g. after Playback Reporting deleted it. Each watched title counts as one viewing (its runtime, or how far a started title got) ending on its last-played date. Jellyfin's play count is ignored (it counts every start and resume), and titles ticked off by hand in bulk are left out. Only fills the time before a user's earliest SchildiStats entry; running it again replaces the earlier estimate. With a session retention above other than 0 (keep forever), older sessions are pruned (daily totals stay).</p>
                 <button is="emby-button" type="button" id="ImportJellyfinPlayed" class="raised block"><span>Estimate from Jellyfin watched status</span></button>
                 <p class="fieldDescription" id="ImportJellyfinPlayedResult"></p>
             </div>
@@ -61,7 +61,7 @@
                         Dashboard.showLoadingMsg();
                         ApiClient.ajax({ type: "POST", url: ApiClient.getUrl("SchildiStats/Import/" + source), dataType: "json" }).then(function (r) {
                             Dashboard.hideLoadingMsg();
-                            out.textContent = r.Error ? r.Error : ("Imported " + r.Imported + " of " + r.Rows + " entries.");
+                            out.textContent = r.Error ? r.Error : ("Imported " + r.Imported + " of " + r.Rows + " entries." + (r.MarkedByHand ? " Left out " + r.MarkedByHand + " titles ticked off by hand." : ""));
                         }, function () {
                             Dashboard.hideLoadingMsg();
                             out.textContent = "Import failed – see the server log.";

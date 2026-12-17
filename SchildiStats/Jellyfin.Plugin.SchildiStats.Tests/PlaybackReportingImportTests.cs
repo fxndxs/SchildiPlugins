@@ -71,7 +71,7 @@ public sealed class PlaybackReportingImportTests
     }
 
     [Fact]
-    public async Task JellyfinWatchedStatus_FillsOnlyTheTimeBeforeKnownHistory_OncePerUser()
+    public async Task JellyfinWatchedStatus_CountsOneViewingBeforeKnownHistory_AndRerunReplaces()
     {
         using var data = new TempStatsPath();
         var store = new JsonStatsStore(data);
@@ -88,31 +88,40 @@ public sealed class PlaybackReportingImportTests
         var newMovie = new Movie { Id = Guid.NewGuid(), Name = "Covered", RunTimeTicks = twoHours };
         var episode = new Episode { Id = Guid.NewGuid(), Name = "Pilot", RunTimeTicks = twoHours };
         var library = new Mock<ILibraryManager>();
-        library.Setup(l => l.GetItemList(It.Is<InternalItemsQuery>(q => q.IsPlayed == true))).Returns([oldMovie, newMovie]);
+        // Eine abgehakte Staffel: drei Folgen in derselben Minute.
+        var ticked = Enumerable.Range(1, 3).Select(n => new Episode { Id = Guid.NewGuid(), Name = $"Ticked {n}", RunTimeTicks = twoHours }).ToList();
+        library.Setup(l => l.GetItemList(It.Is<InternalItemsQuery>(q => q.IsPlayed == true))).Returns([oldMovie, newMovie, .. ticked]);
         library.Setup(l => l.GetItemList(It.Is<InternalItemsQuery>(q => q.IsResumable == true))).Returns([episode]);
         var userData = new Mock<IUserDataManager>();
-        userData.Setup(u => u.GetUserDataBatch(It.IsAny<IReadOnlyList<BaseItem>>(), user)).Returns(new Dictionary<Guid, UserItemData>
+        var tickedData = ticked.Select((e, n) => (e.Id, Data: new UserItemData
+        {
+            Key = e.Name, Played = true, PlayCount = 1, LastPlayedDate = new DateTime(2026, 4, 4, 12, 0, n * 10, DateTimeKind.Utc)
+        }));
+        userData.Setup(u => u.GetUserDataBatch(It.IsAny<IReadOnlyList<BaseItem>>(), user)).Returns(tickedData.ToDictionary(x => x.Id, x => x.Data).Concat(new Dictionary<Guid, UserItemData>
         {
             [oldMovie.Id] = new() { Key = "a", Played = true, PlayCount = 2, LastPlayedDate = new DateTime(2026, 3, 1, 21, 0, 0, DateTimeKind.Utc) },
             [newMovie.Id] = new() { Key = "b", Played = true, PlayCount = 1, LastPlayedDate = new DateTime(2026, 10, 1, 21, 0, 0, DateTimeKind.Utc) },
             [episode.Id] = new() { Key = "c", PlaybackPositionTicks = TimeSpan.FromMinutes(20).Ticks, LastPlayedDate = new DateTime(2026, 5, 2, 20, 0, 0) }
-        });
+        }).ToDictionary());
         var users = new Mock<IUserManager>();
         users.Setup(u => u.GetUsers()).Returns([user]);
         var importer = new JellyfinPlayedImporter(users.Object, library.Object, userData.Object, store, new StaticStatsConfig(new PluginConfiguration()));
 
         var first = await importer.ImportAsync(CancellationToken.None);
         Assert.Equal(3, first.Rows);
+        Assert.Equal(3, first.MarkedByHand);
         Assert.Equal(2, first.Imported); // October is already SchildiStats' own time
         var sessions = await store.GetSessionsAsync(user.Id, DateTimeOffset.MinValue, DateTimeOffset.MaxValue, CancellationToken.None);
-        Assert.Contains(sessions, s => s.ItemId == oldMovie.Id && s.ActiveSeconds == 4 * 3600 && s.IsBackfilled);
+        // Jellyfins Zähler (2) läuft seit Einrichtung des Servers mit und darf nicht alles auf ein Datum legen.
+        Assert.Contains(sessions, s => s.ItemId == oldMovie.Id && s.ActiveSeconds == 2 * 3600 && s.IsBackfilled);
         Assert.Contains(sessions, s => s.ItemId == episode.Id && s.ActiveSeconds == 20 * 60 && s.ItemType == "Episode");
 
-        // Old sessions get pruned later; a second run must not count them again.
-        await store.PruneSessionsAsync(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero), CancellationToken.None);
-        Assert.Equal(0, (await importer.ImportAsync(CancellationToken.None)).Imported);
+        // A second run replaces the first estimate instead of adding to it.
+        Assert.Equal(2, (await importer.ImportAsync(CancellationToken.None)).Imported);
+        Assert.Equal(3, (await store.GetSessionsAsync(user.Id, DateTimeOffset.MinValue, DateTimeOffset.MaxValue, CancellationToken.None)).Count);
         var buckets = await store.GetDailyBucketsAsync(null, DateOnly.MinValue, DateOnly.MaxValue, CancellationToken.None);
-        Assert.Equal(600 + (4 * 3600) + (20 * 60), buckets.Sum(b => b.TotalSeconds));
+        Assert.Equal(600 + (2 * 3600) + (20 * 60), buckets.Sum(b => b.TotalSeconds));
+        Assert.Equal(3, buckets.Sum(b => b.SessionCount));
     }
 
     [Fact]

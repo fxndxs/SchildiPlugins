@@ -18,11 +18,11 @@ public interface IStatsStore
     Task<int> ImportSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct);
 
     /// <summary>
-    /// Adds estimated sessions (with their daily buckets) that end before a user's earliest known session.
-    /// Runs once per user, so pruning old sessions never lets a second run count them twice.
+    /// Replaces an earlier estimate (sessions with <see cref="StatsSessionRecord.EstimatedClientName"/> and their
+    /// daily buckets) with <paramref name="sessions"/>, keeping only those that end before a user's earliest real session.
     /// </summary>
     /// <returns>The number of sessions actually added.</returns>
-    Task<int> ImportEstimatedSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct);
+    Task<int> ReplaceEstimatedSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct);
 
     /// <summary>Gets all SchildiStats data (buckets, sessions, preferences, import markers) as one JSON file.</summary>
     Task<byte[]> ExportAsync(CancellationToken ct);
@@ -115,14 +115,30 @@ public sealed class JsonStatsStore : IStatsStore, IDisposable
         }, ct);
 
     /// <inheritdoc />
-    public Task<int> ImportEstimatedSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct) =>
+    public Task<int> ReplaceEstimatedSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct) =>
         _file.UpdateAsync(s =>
         {
+            // Die alte Schätzung fliegt samt ihrem Anteil an den Tagessummen raus.
+            // ponytail: eine schon weggeräumte Schätz-Sitzung (Aufbewahrung ≠ 0) bleibt in den Tagessummen und zählt
+            // nach einem neuen Lauf doppelt; mit Aufbewahrung 0 (Standard) passiert das nicht.
+            static bool IsEstimate(StatsSessionRecord x) => x.IsBackfilled && x.ClientName == StatsSessionRecord.EstimatedClientName;
+            foreach (var old in s.Sessions.Where(IsEstimate))
+            {
+                var dateKey = DateOnly.FromDateTime(old.EndedAtUtc.UtcDateTime).ToString("yyyy-MM-dd");
+                var bucket = s.DailyBuckets.FirstOrDefault(b =>
+                    b.UserId == old.UserId && b.Date == dateKey && string.Equals(b.ItemType, old.ItemType, StringComparison.OrdinalIgnoreCase));
+                if (bucket is null) continue;
+                bucket.TotalSeconds -= old.ActiveSeconds;
+                bucket.SessionCount -= 1;
+            }
+
+            s.Sessions.RemoveAll(IsEstimate);
+            s.DailyBuckets.RemoveAll(b => b.TotalSeconds <= 0 && b.SessionCount <= 0);
+
             var earliest = s.Sessions.GroupBy(x => x.UserId).ToDictionary(g => g.Key, g => g.Min(x => x.StartedAtUtc));
             var added = 0;
             foreach (var session in sessions)
             {
-                if (s.EstimatedImported.Contains(session.UserId)) continue;
                 if (earliest.TryGetValue(session.UserId, out var cutoff) && session.EndedAtUtc > cutoff) continue;
                 s.Sessions.Add(session);
                 var dateKey = DateOnly.FromDateTime(session.EndedAtUtc.UtcDateTime).ToString("yyyy-MM-dd");
@@ -130,7 +146,6 @@ public sealed class JsonStatsStore : IStatsStore, IDisposable
                 added++;
             }
 
-            s.EstimatedImported.UnionWith(sessions.Select(x => x.UserId));
             return (added, true);
         }, ct);
 
@@ -222,8 +237,5 @@ public sealed class JsonStatsStore : IStatsStore, IDisposable
 
         /// <summary>Per user: newest Playback Reporting start already imported (MaxValue = never again).</summary>
         public Dictionary<Guid, DateTimeOffset> BackfilledThrough { get; set; } = [];
-
-        /// <summary>Users whose estimate from Jellyfin's watched status was already taken (once per user).</summary>
-        public HashSet<Guid> EstimatedImported { get; set; } = [];
     }
 }

@@ -266,6 +266,9 @@ public sealed class PlaybackReportingImportResultDto
     /// <summary>Gets or sets the number of sessions newly taken over.</summary>
     public int Imported { get; set; }
 
+    /// <summary>Gets or sets the number of titles left out as ticked off by hand (estimate only).</summary>
+    public int MarkedByHand { get; set; }
+
     /// <summary>Gets or sets an error message when nothing could be read.</summary>
     public string? Error { get; set; }
 }

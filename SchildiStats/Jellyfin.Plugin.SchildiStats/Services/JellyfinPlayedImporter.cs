@@ -9,8 +9,9 @@ namespace Jellyfin.Plugin.SchildiStats.Services;
 
 /// <summary>
 /// Estimates history from Jellyfin's own watched status for the time before SchildiStats' first entry per user,
-/// e.g. after Playback Reporting already deleted it. Each title becomes one session ending on its last-played date:
-/// runtime × play count, plus the resume position of an unfinished title.
+/// e.g. after Playback Reporting already deleted it. Each title becomes one viewing ending on its last-played date:
+/// its runtime, or the resume position of an unfinished title. Titles ticked off by hand in bulk are left out.
+/// Running it again replaces the earlier estimate.
 /// </summary>
 public sealed class JellyfinPlayedImporter
 {
@@ -41,6 +42,7 @@ public sealed class JellyfinPlayedImporter
         var prefs = await _store.GetAllPreferencesAsync(ct).ConfigureAwait(false);
         var minSeconds = cfg.GetEffectiveMinPlaybackSeconds();
         var sessions = new List<StatsSessionRecord>();
+        var skipped = 0;
         foreach (var user in _users.GetUsers())
         {
             if (cfg.AllowUserPrivacyOverrides && prefs.TryGetValue(user.Id, out var p) && p.TrackingEnabled == false) continue;
@@ -49,10 +51,19 @@ public sealed class JellyfinPlayedImporter
                 .DistinctBy(i => i.Id)
                 .ToList();
             var data = _userData.GetUserDataBatch(items, user);
+            // Abhaken ohne Datum setzt „zuletzt gesehen“ auf jetzt: ganze abgehakte Staffeln landen in derselben
+            // Minute. Angesehen enden nie drei Titel in einer Minute, also zählen solche Häufungen nicht.
+            var markedByHand = items
+                .Where(i => data.TryGetValue(i.Id, out var d) && d.LastPlayedDate is not null)
+                .GroupBy(i => data[i.Id].LastPlayedDate!.Value.Ticks / TimeSpan.TicksPerMinute)
+                .Where(g => g.Count() >= 3)
+                .SelectMany(g => g.Select(i => i.Id))
+                .ToHashSet();
+            skipped += markedByHand.Count;
             foreach (var item in items)
             {
-                if (!data.TryGetValue(item.Id, out var d) || d.LastPlayedDate is not { } last) continue;
-                var seconds = EstimateSeconds(item.RunTimeTicks, d.Played, d.PlayCount, d.PlaybackPositionTicks);
+                if (markedByHand.Contains(item.Id) || !data.TryGetValue(item.Id, out var d) || d.LastPlayedDate is not { } last) continue;
+                var seconds = EstimateSeconds(item.RunTimeTicks, d.Played, d.PlaybackPositionTicks);
                 if (seconds < minSeconds) continue;
                 var end = new DateTimeOffset(last.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(last, DateTimeKind.Utc) : last.ToUniversalTime());
                 var episode = item as Episode;
@@ -69,24 +80,21 @@ public sealed class JellyfinPlayedImporter
                     ActiveSeconds = seconds,
                     StartedAtUtc = end.AddSeconds(-seconds),
                     EndedAtUtc = end,
-                    ClientName = "Estimated from Jellyfin",
+                    ClientName = StatsSessionRecord.EstimatedClientName,
                     IsBackfilled = true
                 });
             }
         }
 
-        var imported = await _store.ImportEstimatedSessionsAsync(sessions, ct).ConfigureAwait(false);
-        return new PlaybackReportingImportResultDto { Rows = sessions.Count, Imported = imported };
+        var imported = await _store.ReplaceEstimatedSessionsAsync(sessions, ct).ConfigureAwait(false);
+        return new PlaybackReportingImportResultDto { Rows = sessions.Count, Imported = imported, MarkedByHand = skipped };
     }
 
     /// <summary>
-    /// Runtime × play count (a title marked played counts at least once), plus the resume position when unfinished.
+    /// One viewing: the runtime of a played title, the resume position of an unfinished one. Jellyfin's play count
+    /// is ignored: it adds up since the server was set up and would land entirely on the last-played date.
     /// ponytail: a title marked watched by hand looks like one real viewing; Jellyfin keeps no difference.
     /// </summary>
-    internal static long EstimateSeconds(long? runTimeTicks, bool played, int playCount, long positionTicks)
-    {
-        var runtime = Math.Max(0, runTimeTicks ?? 0) / TimeSpan.TicksPerSecond;
-        var plays = played ? Math.Max(playCount, 1) : Math.Max(playCount, 0);
-        return (runtime * plays) + (played ? 0 : Math.Max(0, positionTicks) / TimeSpan.TicksPerSecond);
-    }
+    internal static long EstimateSeconds(long? runTimeTicks, bool played, long positionTicks) =>
+        Math.Max(0, played ? runTimeTicks ?? 0 : positionTicks) / TimeSpan.TicksPerSecond;
 }

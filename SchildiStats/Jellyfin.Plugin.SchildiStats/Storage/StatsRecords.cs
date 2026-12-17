@@ -30,6 +30,9 @@ public sealed class DailyBucketRecord
 /// <summary>Individual completed playback or reading session record.</summary>
 public sealed class StatsSessionRecord
 {
+    /// <summary>Client name that marks a session estimated from Jellyfin's watched status.</summary>
+    public const string EstimatedClientName = "Estimated from Jellyfin";
+
     /// <summary>Gets or sets session ID.</summary>
     public Guid Id { get; set; }
 
