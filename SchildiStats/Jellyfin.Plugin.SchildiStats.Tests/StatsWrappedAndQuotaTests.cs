@@ -176,7 +176,8 @@ public sealed class StatsWrappedAndQuotaTests
             return movie.Id;
         }
 
-        var svc = new WrappedService(new Mock<IUserManager>().Object, library.Object, statsStore, new StaticStatsConfig(new PluginConfiguration()), time);
+        var userData = new Mock<IUserDataManager>();
+        var svc = new WrappedService(new Mock<IUserManager>().Object, library.Object, statsStore, new StaticStatsConfig(new PluginConfiguration()), time, userData.Object);
 
         async Task Add(Guid itemId, string type, long seconds, Guid? seriesId = null)
         {
@@ -195,8 +196,11 @@ public sealed class StatsWrappedAndQuotaTests
         await Add(twice, "Movie", 4320);
         var long3h = MovieOf(3);       // longest time, seen once in one sitting
         await Add(long3h, "Movie", 10800);
-        var dropped = MovieOf(3);      // started, stopped before the middle
+        var dropped = MovieOf(3);      // started, stopped before the middle: no top movie
         await Add(dropped, "Movie", 5000);
+        var loved = MovieOf(1.5);      // seen once like long3h, but a favorite
+        await Add(loved, "Movie", 5400);
+        userData.Setup(u => u.GetUserData(user, It.Is<BaseItem>(i => i.Id == loved))).Returns(new UserItemData { Key = "loved", IsFavorite = true });
         var binged = Guid.NewGuid();   // three episodes
         foreach (var _ in Enumerable.Range(0, 3)) await Add(Guid.NewGuid(), "Episode", 1200, binged);
         var rewatched = Guid.NewGuid(); // one episode, three times: more time, fewer episodes
@@ -205,8 +209,8 @@ public sealed class StatsWrappedAndQuotaTests
 
         var wrapped = (await svc.GetWrappedAsync(user, null, 2026, null, null, CancellationToken.None)).Value!;
 
-        Assert.Equal([twice, long3h, chunked, dropped], wrapped.TopMovies.Select(m => m.ItemId));
-        Assert.Equal([2, 1, 1, 0], wrapped.TopMovies.Select(m => m.Plays ?? -1));
+        Assert.Equal([twice, loved, long3h, chunked], wrapped.TopMovies.Select(m => m.ItemId));
+        Assert.Equal([2, 1, 1, 1], wrapped.TopMovies.Select(m => m.Plays ?? -1));
         Assert.Equal([binged, rewatched], wrapped.TopSeries.Select(s => s.ItemId));
         Assert.Equal([3, 1], wrapped.TopSeries.Select(s => s.Plays ?? -1));
     }

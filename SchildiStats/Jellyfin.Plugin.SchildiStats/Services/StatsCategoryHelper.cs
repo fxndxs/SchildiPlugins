@@ -66,9 +66,13 @@ internal static class StatsCategoryHelper
         return plays + (int)(open + 1 - Viewing);
     }
 
-    /// <summary>Movies by full viewings (fewer sittings win a tie), series by episodes watched, everything else by time.</summary>
-    public static IEnumerable<TopItemDto> RankByPlays(this IEnumerable<TopItemDto> items) =>
+    /// <summary>
+    /// Movies by full viewings, series by episodes watched, everything else by time. A tie goes to the user's taste
+    /// (<paramref name="taste"/>, higher first), then to the movie watched in fewer sittings, then to more time.
+    /// </summary>
+    public static IEnumerable<TopItemDto> RankByPlays(this IEnumerable<TopItemDto> items, Func<Guid, int>? taste = null) =>
         items.OrderByDescending(x => x.Plays ?? 0)
+            .ThenByDescending(x => taste?.Invoke(x.ItemId) ?? 0)
             .ThenBy(x => x.ItemType == "Movie" ? x.SessionCount : 0)
             .ThenByDescending(x => x.TotalSeconds);
 

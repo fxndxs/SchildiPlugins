@@ -28,20 +28,22 @@ public sealed class WrappedService : IWrappedService
 {
     private readonly IUserManager _userManager;
     private readonly ILibraryManager _library;
+    private readonly IUserDataManager? _userData;
     private readonly IStatsStore _store;
     private readonly IStatsConfigurationProvider _config;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new instance of <see cref="WrappedService"/>.</summary>
-    public WrappedService(IUserManager userManager, ILibraryManager library, IStatsStore store, IStatsConfigurationProvider config)
-        : this(userManager, library, store, config, TimeProvider.System)
+    public WrappedService(IUserManager userManager, ILibraryManager library, IUserDataManager userData, IStatsStore store, IStatsConfigurationProvider config)
+        : this(userManager, library, store, config, TimeProvider.System, userData)
     {
     }
 
-    internal WrappedService(IUserManager userManager, ILibraryManager library, IStatsStore store, IStatsConfigurationProvider config, TimeProvider time)
+    internal WrappedService(IUserManager userManager, ILibraryManager library, IStatsStore store, IStatsConfigurationProvider config, TimeProvider time, IUserDataManager? userData = null)
     {
         _userManager = userManager;
         _library = library;
+        _userData = userData;
         _store = store;
         _config = config;
         _time = time;
@@ -200,10 +202,16 @@ public sealed class WrappedService : IWrappedService
         }
 
         long? RunTime(Guid id) => Lookup(id)?.RunTimeTicks;
+        // Gleichstand bei Sichtungen/Folgen entscheidet der Geschmack: Herz vor Daumen hoch vor nichts vor Daumen runter.
+        int Taste(Guid id) => Lookup(id) is { } item && _userData?.GetUserData(target, item) is { } d
+            ? d.IsFavorite ? 2 : d.Likes switch { true => 1, false => -1, null => 0 }
+            : 0;
+        // Nur angefangene Filme (0 Sichtungen) sind keine Top-Filme; sie stehen hinten, also reicht das Filtern nach Take.
         var topMovies = Rank(sessions.Where(s => s.ItemType == "Movie"), s => s.ItemId,
-            g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = "Movie", Plays = StatsCategoryHelper.Plays("Movie", g, RunTime) });
+            g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = "Movie", Plays = StatsCategoryHelper.Plays("Movie", g, RunTime) }, Taste)
+            .Where(m => m.Plays > 0).ToList();
         var topSeries = Rank(sessions.Where(s => s.SeriesId.HasValue), s => s.SeriesId!.Value,
-            g => new TopItemDto { ItemId = g.Key, Name = g.First().SeriesName ?? g.First().ItemName, ItemType = "Series", SeriesId = g.Key, SeriesName = g.First().SeriesName, Plays = StatsCategoryHelper.Plays("Series", g, RunTime) });
+            g => new TopItemDto { ItemId = g.Key, Name = g.First().SeriesName ?? g.First().ItemName, ItemType = "Series", SeriesId = g.Key, SeriesName = g.First().SeriesName, Plays = StatsCategoryHelper.Plays("Series", g, RunTime) }, Taste);
         var topBooks = Rank(books, s => s.ItemId,
             g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = lookedUp.GetValueOrDefault(g.Key) is AudioBook ? "AudioBook" : "Book" });
         string? Artist(StatsSessionRecord s) => ArtistOf(tracks[s.ItemId]);
@@ -329,7 +337,7 @@ public sealed class WrappedService : IWrappedService
         ?? track.Artists.FirstOrDefault(a => !string.IsNullOrWhiteSpace(a));
 
     /// <summary>Groups sessions, sums their active time and keeps the top five by <see cref="StatsCategoryHelper.RankByPlays"/>.</summary>
-    private static List<TopItemDto> Rank<TKey>(IEnumerable<StatsSessionRecord> sessions, Func<StatsSessionRecord, TKey> key, Func<IGrouping<TKey, StatsSessionRecord>, TopItemDto> make)
+    private static List<TopItemDto> Rank<TKey>(IEnumerable<StatsSessionRecord> sessions, Func<StatsSessionRecord, TKey> key, Func<IGrouping<TKey, StatsSessionRecord>, TopItemDto> make, Func<Guid, int>? taste = null)
         where TKey : notnull =>
         sessions.GroupBy(key)
             .Select(g =>
@@ -339,7 +347,7 @@ public sealed class WrappedService : IWrappedService
                 dto.SessionCount = g.Count();
                 return dto;
             })
-            .RankByPlays()
+            .RankByPlays(taste)
             .Take(5)
             .ToList();
 
