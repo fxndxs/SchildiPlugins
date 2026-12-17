@@ -71,6 +71,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiStats/icon.png",
     "versions": [
       {
+        "version": "2.7.0.0",
+        "changelog": "Release v2.7.0: new Backup section in the settings. Export to file (GET /SchildiStats/Export) downloads all SchildiStats data as JSON; Restore from file (POST /SchildiStats/Import/File) replaces it with such an export, rejects other JSON and keeps the old state as stats.json.before-restore.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildistats-v2.7.0/SchildiStats_2.7.0.0.zip",
+        "checksum": "65c9d896b9cd41eb2daa8eb2314b67b3",
+        "timestamp": "2026-12-17T00:30:33Z"
+      },
+      {
         "version": "2.6.2.0",
         "changelog": "Release v2.6.2: keep forever / no limit (0) is now the default for session retention and report span. A configuration still on the old defaults (365 / 730 days) is switched once on startup.",
         "targetAbi": "12.4.0.0",
