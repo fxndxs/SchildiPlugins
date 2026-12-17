@@ -1,7 +1,7 @@
 ---
 name: "SchildiStats"
 guid: "4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60"
-version: "2.7.2.0"
+version: "2.7.3.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Live screen time tracking, SchildiBooks reading time, yearly/monthly Wrapped recaps, streaks, opt-in leaderboards, and optional daily quotas."
@@ -17,7 +17,6 @@ imagePath: "icon.png"
 artifacts:
 - "Jellyfin.Plugin.SchildiStats.dll"
 changelog: >
-  Release v2.7.2: top movies rank by full viewings counted per sitting (a sitting that reached the
-  end or lasted two thirds of the runtime), so stopping at the credits or watching faster no longer
-  loses a viewing. Ties go to the user's taste (favorite, then thumbs up, then nothing, then thumbs
-  down), then fewer sittings, then time. Movies only started are no longer top movies.
+  Release v2.7.3: top series rank by watch time instead of episodes watched, so a handful of short
+  cartoon episodes no longer beats hours of an hour-long drama, and rewatching counts. The episode
+  count is still reported. Top movies keep ranking by full viewings.
