@@ -71,6 +71,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiStats/icon.png",
     "versions": [
       {
+        "version": "2.7.1.0",
+        "changelog": "Release v2.7.1: the estimate from Jellyfin's watched status counts each title as one viewing (Jellyfin's play count counts every start and resume), leaves out titles ticked off by hand in bulk (three or more ending in the same minute), and running it again replaces the earlier estimate including its share of the daily totals.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildistats-v2.7.1/SchildiStats_2.7.1.0.zip",
+        "checksum": "92540d40a6966501eb36aef2cc731715",
+        "timestamp": "2026-12-17T00:36:21Z"
+      },
+      {
         "version": "2.7.0.0",
         "changelog": "Release v2.7.0: new Backup section in the settings. Export to file (GET /SchildiStats/Export) downloads all SchildiStats data as JSON; Restore from file (POST /SchildiStats/Import/File) replaces it with such an export, rejects other JSON and keeps the old state as stats.json.before-restore.",
         "targetAbi": "12.4.0.0",
