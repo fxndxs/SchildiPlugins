@@ -174,7 +174,7 @@ public sealed class TopItemDto
     /// <summary>Gets or sets total session count.</summary>
     public int SessionCount { get; set; }
 
-    /// <summary>Gets or sets what the title ranks by: full viewings of a movie, episodes watched of a series; null otherwise.</summary>
+    /// <summary>Gets or sets full viewings of a movie (its rank) or episodes watched of a series (shown only; series rank by time); null otherwise.</summary>
     public int? Plays { get; set; }
 }
 

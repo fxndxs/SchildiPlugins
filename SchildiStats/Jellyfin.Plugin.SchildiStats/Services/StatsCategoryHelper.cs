@@ -28,7 +28,7 @@ internal static class StatsCategoryHelper
         _ => "Other"
     };
 
-    /// <summary>What a title ranks by: full viewings of a movie, episodes watched of a series, null for everything else.</summary>
+    /// <summary>Full viewings of a movie (what it ranks by), episodes watched of a series (shown only), null for everything else.</summary>
     public static int? Plays(string itemType, IEnumerable<StatsSessionRecord> sessions, Func<Guid, long?> runTimeTicks) => itemType switch
     {
         // ponytail: ohne Laufzeit zählt jeder angefangene Film einmal.
@@ -67,11 +67,13 @@ internal static class StatsCategoryHelper
     }
 
     /// <summary>
-    /// Movies by full viewings, series by episodes watched, everything else by time. A tie goes to the user's taste
+    /// Movies by full viewings, everything else (series included) by time. A tie goes to the user's taste
     /// (<paramref name="taste"/>, higher first), then to the movie watched in fewer sittings, then to more time.
+    /// Series rank by time, not episodes: episode counts let a few short cartoons beat hours of drama.
     /// </summary>
     public static IEnumerable<TopItemDto> RankByPlays(this IEnumerable<TopItemDto> items, Func<Guid, int>? taste = null) =>
-        items.OrderByDescending(x => x.Plays ?? 0)
+        // ponytail: ein Schlüssel mit zwei Einheiten (Sichtungen/Sekunden) – die Listen werden je Art getrennt, nie gemischt gelesen.
+        items.OrderByDescending(x => x.ItemType == "Movie" ? x.Plays ?? 0 : x.TotalSeconds)
             .ThenByDescending(x => taste?.Invoke(x.ItemId) ?? 0)
             .ThenBy(x => x.ItemType == "Movie" ? x.SessionCount : 0)
             .ThenByDescending(x => x.TotalSeconds);

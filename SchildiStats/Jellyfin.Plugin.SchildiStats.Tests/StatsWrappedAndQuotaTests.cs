@@ -162,7 +162,7 @@ public sealed class StatsWrappedAndQuotaTests
     }
 
     [Fact]
-    public async Task Wrapped_RanksMoviesByViewingsAndSeriesByEpisodes()
+    public async Task Wrapped_RanksMoviesByViewingsAndSeriesByTime()
     {
         using var path = new TempStatsPath();
         using var statsStore = new JsonStatsStore(path);
@@ -201,9 +201,9 @@ public sealed class StatsWrappedAndQuotaTests
         var loved = MovieOf(1.5);      // seen once like long3h, but a favorite
         await Add(loved, "Movie", 5400);
         userData.Setup(u => u.GetUserData(user, It.Is<BaseItem>(i => i.Id == loved))).Returns(new UserItemData { Key = "loved", IsFavorite = true });
-        var binged = Guid.NewGuid();   // three episodes
+        var binged = Guid.NewGuid();   // three short episodes: more episodes, less time
         foreach (var _ in Enumerable.Range(0, 3)) await Add(Guid.NewGuid(), "Episode", 1200, binged);
-        var rewatched = Guid.NewGuid(); // one episode, three times: more time, fewer episodes
+        var rewatched = Guid.NewGuid(); // one long episode, three times: more time wins
         var episode = Guid.NewGuid();
         foreach (var _ in Enumerable.Range(0, 3)) await Add(episode, "Episode", 3000, rewatched);
 
@@ -211,8 +211,8 @@ public sealed class StatsWrappedAndQuotaTests
 
         Assert.Equal([twice, loved, long3h, chunked], wrapped.TopMovies.Select(m => m.ItemId));
         Assert.Equal([2, 1, 1, 1], wrapped.TopMovies.Select(m => m.Plays ?? -1));
-        Assert.Equal([binged, rewatched], wrapped.TopSeries.Select(s => s.ItemId));
-        Assert.Equal([3, 1], wrapped.TopSeries.Select(s => s.Plays ?? -1));
+        Assert.Equal([rewatched, binged], wrapped.TopSeries.Select(s => s.ItemId));
+        Assert.Equal([1, 3], wrapped.TopSeries.Select(s => s.Plays ?? -1));
     }
 
     [Theory]

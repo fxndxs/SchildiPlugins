@@ -202,7 +202,7 @@ public sealed class WrappedService : IWrappedService
         }
 
         long? RunTime(Guid id) => Lookup(id)?.RunTimeTicks;
-        // Gleichstand bei Sichtungen/Folgen entscheidet der Geschmack: Herz vor Daumen hoch vor nichts vor Daumen runter.
+        // Gleichstand bei Sichtungen/Zeit entscheidet der Geschmack: Herz vor Daumen hoch vor nichts vor Daumen runter.
         int Taste(Guid id) => Lookup(id) is { } item && _userData?.GetUserData(target, item) is { } d
             ? d.IsFavorite ? 2 : d.Likes switch { true => 1, false => -1, null => 0 }
             : 0;

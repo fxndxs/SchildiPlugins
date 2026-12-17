@@ -200,7 +200,7 @@ public sealed class StatsReportService : IStatsReportService
             })
             .RankByPlays();
 
-    /// <summary>The limit applies per type: episode counts would otherwise push every movie out of the list.</summary>
+    /// <summary>The limit applies per type: series seconds would otherwise push every movie out of the list.</summary>
     private static IEnumerable<TopItemDto> TakePerType(IEnumerable<TopItemDto> ranked, int limit) =>
         ranked.GroupBy(t => t.ItemType).SelectMany(g => g.Take(Math.Clamp(limit, 1, 50)));
 
