@@ -55,6 +55,15 @@ public sealed class StatsWrappedAndQuotaTests
     }
 
     [Fact]
+    public void ZeroRetentionAndRange_MeanNoLimit_WithoutDateOverflow()
+    {
+        var cfg = new PluginConfiguration { SessionRetentionDays = 0, MaxRangeDays = 0 };
+        Assert.True(DateTimeOffset.UtcNow.AddDays(-cfg.GetEffectiveRetentionDays()).Year < 1950);
+        Assert.True(cfg.GetEffectiveMaxRangeDays() > 36000);
+        Assert.Equal(30, new PluginConfiguration { SessionRetentionDays = 5 }.GetEffectiveRetentionDays());
+    }
+
+    [Fact]
     public void ActivePlaybackSession_SplitsMidnightAndIgnoresPausedTime()
     {
         var start = new DateTimeOffset(2026, 12, 13, 23, 55, 0, TimeSpan.Zero);

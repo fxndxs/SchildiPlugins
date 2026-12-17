@@ -15,8 +15,8 @@
                 <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="TrackAdditionalUsers" /><span>Credit additional co-watching users</span></label></div>
                 <div class="checkboxContainer"><label><input is="emby-checkbox" type="checkbox" id="AllowUserPrivacyOverrides" /><span>Allow per-user privacy overrides</span></label></div>
                 <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="MinPlaybackSeconds">Minimum active playback seconds (5–300)</label><input is="emby-input" type="number" id="MinPlaybackSeconds" min="5" max="300" /></div>
-                <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="MaxRangeDays">Maximum report span in days (7–1095)</label><input is="emby-input" type="number" id="MaxRangeDays" min="7" max="1095" /></div>
-                <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="SessionRetentionDays">Detailed session retention in days (30–1825)</label><input is="emby-input" type="number" id="SessionRetentionDays" min="30" max="1825" /></div>
+                <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="MaxRangeDays">Maximum report span in days (at least 7, 0 = no limit)</label><input is="emby-input" type="number" id="MaxRangeDays" min="0" /></div>
+                <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="SessionRetentionDays">Detailed session retention in days (at least 30, 0 = keep forever)</label><input is="emby-input" type="number" id="SessionRetentionDays" min="0" /></div>
                 <div><button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button></div>
             </form>
             <div class="verticalSection" style="margin-top:2.5em;">
@@ -24,7 +24,7 @@
                 <p class="fieldDescription">Takes over the history recorded by the official Playback Reporting plugin (playback_reporting.db). Safe to run again: nothing is counted twice, and per user only history from before SchildiStats started tracking them is imported. Users who turned tracking off are skipped.</p>
                 <button is="emby-button" type="button" id="ImportPlaybackReporting" class="raised block"><span>Import from Playback Reporting</span></button>
                 <p class="fieldDescription" id="ImportPlaybackReportingResult"></p>
-                <p class="fieldDescription" style="margin-top:1.5em;">Estimates older history from Jellyfin's own watched status, e.g. after Playback Reporting deleted it. Each watched or started title counts runtime × play count on its last-played date, so totals and rankings are close but the timeline is rough. Only fills the time before a user's earliest SchildiStats entry and runs once per user. Raise the session retention above first, or sessions older than it are pruned (daily totals stay).</p>
+                <p class="fieldDescription" style="margin-top:1.5em;">Estimates older history from Jellyfin's own watched status, e.g. after Playback Reporting deleted it. Each watched or started title counts runtime × play count on its last-played date, so totals and rankings are close but the timeline is rough. Only fills the time before a user's earliest SchildiStats entry and runs once per user. Set the session retention above to 0 (keep forever) first, or sessions older than it are pruned (daily totals stay).</p>
                 <button is="emby-button" type="button" id="ImportJellyfinPlayed" class="raised block"><span>Estimate from Jellyfin watched status</span></button>
                 <p class="fieldDescription" id="ImportJellyfinPlayedResult"></p>
             </div>
@@ -34,13 +34,15 @@
                 var pluginId = "4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60";
                 var checks = ["EnableTracking","EnableReadingTime","EnableWrapped","EnableLeaderboard","EnableQuotas","TrackAdditionalUsers","AllowUserPrivacyOverrides"];
                 var page = document.querySelector("#SchildiStatsConfigPage");
+                // 0 ist ein gültiger Wert („ohne Grenze“), daher nicht per || ersetzen.
+                function num(id, fallback) { var v = parseInt(page.querySelector("#" + id).value, 10); return isNaN(v) ? fallback : v; }
                 page.addEventListener("pageshow", function () {
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
                         checks.forEach(function (k) { page.querySelector("#" + k).checked = cfg[k] !== false; });
                         page.querySelector("#MinPlaybackSeconds").value = cfg.MinPlaybackSeconds || 15;
-                        page.querySelector("#MaxRangeDays").value = cfg.MaxRangeDays || 365;
-                        page.querySelector("#SessionRetentionDays").value = cfg.SessionRetentionDays || 730;
+                        page.querySelector("#MaxRangeDays").value = cfg.MaxRangeDays ?? 365;
+                        page.querySelector("#SessionRetentionDays").value = cfg.SessionRetentionDays ?? 730;
                         Dashboard.hideLoadingMsg();
                     });
                 });
@@ -64,8 +66,8 @@
                     ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
                         checks.forEach(function (k) { cfg[k] = page.querySelector("#" + k).checked; });
                         cfg.MinPlaybackSeconds = parseInt(page.querySelector("#MinPlaybackSeconds").value, 10) || 15;
-                        cfg.MaxRangeDays = parseInt(page.querySelector("#MaxRangeDays").value, 10) || 365;
-                        cfg.SessionRetentionDays = parseInt(page.querySelector("#SessionRetentionDays").value, 10) || 730;
+                        cfg.MaxRangeDays = num("MaxRangeDays", 365);
+                        cfg.SessionRetentionDays = num("SessionRetentionDays", 730);
                         ApiClient.updatePluginConfiguration(pluginId, cfg).then(function (r) { Dashboard.processPluginConfigurationUpdateResult(r); });
                     });
                 });
