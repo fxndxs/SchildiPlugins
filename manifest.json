@@ -71,6 +71,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiStats/icon.png",
     "versions": [
       {
+        "version": "2.7.3.0",
+        "changelog": "Release v2.7.3: top series rank by watch time instead of episodes watched, so a handful of short cartoon episodes no longer beats hours of an hour-long drama, and rewatching counts. The episode count is still reported. Top movies keep ranking by full viewings.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildistats-v2.7.3/SchildiStats_2.7.3.0.zip",
+        "checksum": "2bdfe7b95129945c16556dc8fbda1374",
+        "timestamp": "2026-12-17T08:58:43Z"
+      },
+      {
         "version": "2.7.2.0",
         "changelog": "Release v2.7.2: top movies rank by full viewings counted per sitting (a sitting that reached the end or lasted two thirds of the runtime), so stopping at the credits or watching faster no longer loses a viewing. Ties go to the user's taste (favorite, then thumbs up, then nothing, then thumbs down), then fewer sittings, then time. Movies only started are no longer top movies.",
         "targetAbi": "12.4.0.0",
