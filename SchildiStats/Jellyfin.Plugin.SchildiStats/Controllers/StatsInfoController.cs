@@ -1,5 +1,7 @@
 using Jellyfin.Plugin.SchildiStats.Models;
 using Jellyfin.Plugin.SchildiStats.Services;
+using Jellyfin.Plugin.SchildiStats.Storage;
+using System.Text.Json;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Net;
 using Microsoft.AspNetCore.Authorization;
@@ -20,15 +22,17 @@ public sealed class StatsInfoController : ControllerBase
     private readonly IUserManager _users;
     private readonly PlaybackReportingImporter _importer;
     private readonly JellyfinPlayedImporter _playedImporter;
+    private readonly IStatsStore _store;
 
     /// <summary>Initializes a new instance of <see cref="StatsInfoController"/>.</summary>
-    public StatsInfoController(IStatsReportService service, IAuthorizationContext auth, IUserManager users, PlaybackReportingImporter importer, JellyfinPlayedImporter playedImporter)
+    public StatsInfoController(IStatsReportService service, IAuthorizationContext auth, IUserManager users, PlaybackReportingImporter importer, JellyfinPlayedImporter playedImporter, IStatsStore store)
     {
         _service = service;
         _auth = auth;
         _users = users;
         _importer = importer;
         _playedImporter = playedImporter;
+        _store = store;
     }
 
     /// <summary>Admin: takes over watch history from the official Playback Reporting plugin (safe to run again).</summary>
@@ -53,6 +57,44 @@ public sealed class StatsInfoController : ControllerBase
         if (user is null) return Unauthorized();
         if (!StatsCategoryHelper.IsAdmin(user)) return StatusCode(StatusCodes.Status403Forbidden);
         return Ok(await _playedImporter.ImportAsync(ct).ConfigureAwait(false));
+    }
+
+    /// <summary>Admin: downloads all SchildiStats data as one JSON file.</summary>
+    [HttpGet("Export")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult> Export(CancellationToken ct = default)
+    {
+        var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
+        if (user is null) return Unauthorized();
+        if (!StatsCategoryHelper.IsAdmin(user)) return StatusCode(StatusCodes.Status403Forbidden);
+        var json = await _store.ExportAsync(ct).ConfigureAwait(false);
+        return File(json, "application/json", $"schildistats-{DateTime.UtcNow:yyyy-MM-dd}.json");
+    }
+
+    /// <summary>Admin: replaces all SchildiStats data with an earlier export (request body = the file).</summary>
+    [HttpPost("Import/File")]
+    [DisableRequestSizeLimit]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult> ImportFile(CancellationToken ct = default)
+    {
+        var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
+        if (user is null) return Unauthorized();
+        if (!StatsCategoryHelper.IsAdmin(user)) return StatusCode(StatusCodes.Status403Forbidden);
+        using var body = new MemoryStream();
+        await Request.Body.CopyToAsync(body, ct).ConfigureAwait(false);
+        try
+        {
+            await _store.RestoreAsync(body.ToArray(), ct).ConfigureAwait(false);
+        }
+        catch (JsonException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+
+        return NoContent();
     }
 
     /// <summary>Gets SchildiStats capabilities and module flags.</summary>

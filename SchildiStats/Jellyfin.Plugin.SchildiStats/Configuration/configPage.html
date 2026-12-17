@@ -28,6 +28,14 @@
                 <button is="emby-button" type="button" id="ImportJellyfinPlayed" class="raised block"><span>Estimate from Jellyfin watched status</span></button>
                 <p class="fieldDescription" id="ImportJellyfinPlayedResult"></p>
             </div>
+            <div class="verticalSection" style="margin-top:2.5em;">
+                <h3 class="sectionTitle">Backup</h3>
+                <p class="fieldDescription">Downloads all SchildiStats data (daily totals, sessions, privacy choices) as one JSON file, or restores such a file. Restoring replaces everything SchildiStats has stored; the previous state is kept on the server as stats.json.before-restore. Quotas are not included.</p>
+                <button is="emby-button" type="button" id="ExportFile" class="raised block"><span>Export to file</span></button>
+                <button is="emby-button" type="button" id="RestoreFile" class="raised block"><span>Restore from file</span></button>
+                <input type="file" id="RestoreFileInput" accept=".json,application/json" style="display:none;" />
+                <p class="fieldDescription" id="BackupResult"></p>
+            </div>
         </div></div>
         <script type="text/javascript">
             (function () {
@@ -58,6 +66,41 @@
                             Dashboard.hideLoadingMsg();
                             out.textContent = "Import failed – see the server log.";
                         });
+                    });
+                });
+                var backupOut = page.querySelector("#BackupResult");
+                page.querySelector("#ExportFile").addEventListener("click", function () {
+                    backupOut.textContent = "";
+                    Dashboard.showLoadingMsg();
+                    ApiClient.ajax({ type: "GET", url: ApiClient.getUrl("SchildiStats/Export"), dataType: "text" }).then(function (text) {
+                        Dashboard.hideLoadingMsg();
+                        var a = document.createElement("a");
+                        a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+                        a.download = "schildistats-" + new Date().toISOString().slice(0, 10) + ".json";
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+                    }, function () {
+                        Dashboard.hideLoadingMsg();
+                        backupOut.textContent = "Export failed – see the server log.";
+                    });
+                });
+                var fileInput = page.querySelector("#RestoreFileInput");
+                page.querySelector("#RestoreFile").addEventListener("click", function () { fileInput.value = ""; fileInput.click(); });
+                fileInput.addEventListener("change", function () {
+                    var file = fileInput.files[0];
+                    if (!file || !confirm("Replace all SchildiStats data with " + file.name + "?")) return;
+                    backupOut.textContent = "";
+                    Dashboard.showLoadingMsg();
+                    file.text().then(function (text) {
+                        return ApiClient.ajax({ type: "POST", url: ApiClient.getUrl("SchildiStats/Import/File"), data: text, contentType: "application/json" });
+                    }).then(function () {
+                        Dashboard.hideLoadingMsg();
+                        backupOut.textContent = "Restored from " + file.name + ".";
+                    }, function () {
+                        Dashboard.hideLoadingMsg();
+                        backupOut.textContent = "Restore failed – is this a SchildiStats export?";
                     });
                 });
                 page.querySelector("#SchildiStatsConfigForm").addEventListener("submit", function (e) {

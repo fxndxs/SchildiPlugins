@@ -24,6 +24,13 @@ public interface IStatsStore
     /// <returns>The number of sessions actually added.</returns>
     Task<int> ImportEstimatedSessionsAsync(IReadOnlyList<StatsSessionRecord> sessions, CancellationToken ct);
 
+    /// <summary>Gets all SchildiStats data (buckets, sessions, preferences, import markers) as one JSON file.</summary>
+    Task<byte[]> ExportAsync(CancellationToken ct);
+
+    /// <summary>Replaces all SchildiStats data with an earlier export.</summary>
+    /// <exception cref="System.Text.Json.JsonException">The file is no SchildiStats export.</exception>
+    Task RestoreAsync(byte[] json, CancellationToken ct);
+
     /// <summary>Gets daily buckets for a user (or all users when null) within date bounds.</summary>
     Task<IReadOnlyList<DailyBucketRecord>> GetDailyBucketsAsync(Guid? userId, DateOnly from, DateOnly to, CancellationToken ct);
 
@@ -126,6 +133,16 @@ public sealed class JsonStatsStore : IStatsStore, IDisposable
             s.EstimatedImported.UnionWith(sessions.Select(x => x.UserId));
             return (added, true);
         }, ct);
+
+    /// <inheritdoc />
+    public Task<byte[]> ExportAsync(CancellationToken ct) => _file.ExportAsync(ct);
+
+    /// <inheritdoc />
+    public Task RestoreAsync(byte[] json, CancellationToken ct) =>
+        // Ein beliebiges anderes JSON würde sonst als leerer Stand alles löschen.
+        _file.ReplaceAsync(json, root => root.ValueKind == System.Text.Json.JsonValueKind.Object
+            && root.TryGetProperty(nameof(StatsFileState.DailyBuckets), out _)
+            && root.TryGetProperty(nameof(StatsFileState.Sessions), out _), ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DailyBucketRecord>> GetDailyBucketsAsync(Guid? userId, DateOnly from, DateOnly to, CancellationToken ct) =>

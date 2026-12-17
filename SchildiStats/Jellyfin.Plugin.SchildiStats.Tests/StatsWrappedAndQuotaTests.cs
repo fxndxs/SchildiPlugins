@@ -55,6 +55,34 @@ public sealed class StatsWrappedAndQuotaTests
     }
 
     [Fact]
+    public async Task Export_RestoresIntoAnotherStore_AndForeignJsonIsRejected()
+    {
+        using var source = new TempStatsPath();
+        using var target = new TempStatsPath();
+        var from = new JsonStatsStore(source);
+        var into = new JsonStatsStore(target);
+        var user = Guid.NewGuid();
+        var start = new DateTimeOffset(2025, 3, 1, 20, 0, 0, TimeSpan.Zero);
+        await from.AddSessionAsync(new StatsSessionRecord
+        {
+            Id = Guid.NewGuid(), UserId = user, ItemId = Guid.NewGuid(), ItemName = "Dune", ItemType = "Movie",
+            ActiveSeconds = 3600, StartedAtUtc = start, EndedAtUtc = start.AddHours(1)
+        }, alsoAddDailyDelta: true, CancellationToken.None);
+        await into.SavePreferencesAsync(new UserStatsPreferencesRecord { UserId = user, TrackingEnabled = false }, CancellationToken.None);
+
+        // Ein fremdes JSON (z. B. leeres Objekt) darf den Stand nicht als „leer“ überschreiben.
+        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() => into.RestoreAsync("{}"u8.ToArray(), CancellationToken.None));
+        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() => into.RestoreAsync("kein json"u8.ToArray(), CancellationToken.None));
+        Assert.Single(await into.GetAllPreferencesAsync(CancellationToken.None));
+
+        await into.RestoreAsync(await from.ExportAsync(CancellationToken.None), CancellationToken.None);
+        Assert.Equal("Dune", Assert.Single(await into.GetSessionsAsync(user, DateTimeOffset.MinValue, DateTimeOffset.MaxValue, CancellationToken.None)).ItemName);
+        Assert.Equal(3600, (await into.GetDailyBucketsAsync(user, DateOnly.MinValue, DateOnly.MaxValue, CancellationToken.None)).Sum(b => b.TotalSeconds));
+        Assert.Empty(await into.GetAllPreferencesAsync(CancellationToken.None));
+        Assert.True(File.Exists(Path.Combine(target.DataDirectoryPath, "stats.json.before-restore")));
+    }
+
+    [Fact]
     public void ZeroRetentionAndRange_MeanNoLimit_WithoutDateOverflow()
     {
         var cfg = new PluginConfiguration { SessionRetentionDays = 0, MaxRangeDays = 0 };

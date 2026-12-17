@@ -54,6 +54,36 @@ public sealed class AtomicJsonFile<TState> : IDisposable
         }
     }
 
+    /// <summary>Gets the whole state as JSON, exactly as it is stored.</summary>
+    public Task<byte[]> ExportAsync(CancellationToken ct) =>
+        ReadAsync(s => JsonSerializer.SerializeToUtf8Bytes(s, JsonOptions), ct);
+
+    /// <summary>
+    /// Replaces the whole state with <paramref name="json"/> after <paramref name="validate"/> accepted it;
+    /// the previous file is kept next to it as <c>.before-restore</c>.
+    /// </summary>
+    /// <exception cref="JsonException">The JSON is invalid or rejected.</exception>
+    public async Task ReplaceAsync(byte[] json, Func<JsonElement, bool> validate, CancellationToken ct)
+    {
+        using (var doc = JsonDocument.Parse(json))
+        {
+            if (!validate(doc.RootElement)) throw new JsonException("Not a matching export file.");
+        }
+
+        var state = JsonSerializer.Deserialize<TState>(json, JsonOptions) ?? throw new JsonException("Empty file.");
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (File.Exists(_filePath)) File.Copy(_filePath, $"{_filePath}.before-restore", overwrite: true);
+            await SaveLockedAsync(state, ct).ConfigureAwait(false);
+            _cached = state;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose() => _gate.Dispose();
 
