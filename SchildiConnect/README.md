@@ -3,7 +3,7 @@
 # SchildiConnect
 
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-12.4%2B-00A4DC?style=flat-square&logo=jellyfin&logoColor=white)](https://jellyfin.org)
-[![Version](https://img.shields.io/badge/Version-2.4.0-2EA043?style=flat-square)](../manifest.json)
+[![Version](https://img.shields.io/badge/Version-2.5.0-2EA043?style=flat-square)](../manifest.json)
 [![Route](https://img.shields.io/badge/API-%2FSchildiConnect-6366F1?style=flat-square)](#wichtige-endpunkte)
 
 Einheitlicher Kommunikations- und Interaktions-Hub für Jellyfin-Server (GUID `9c7a3e51-2b4d-4e86-a1f9-6d2c8e4b7a30`).
