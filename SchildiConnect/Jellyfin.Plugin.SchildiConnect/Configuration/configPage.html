@@ -36,6 +36,15 @@
                         <label><input is="emby-checkbox" type="checkbox" id="EnableReleaseRadar" /><span>Enable bundled release radar alerts</span></label>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label><input is="emby-checkbox" type="checkbox" id="LockNewItems" /><span>Lock new titles until their QR code is scanned</span></label>
+                        <div class="fieldDescription checkboxFieldDescription">Newly added movies, series, seasons, and episodes stay hidden from everybody except administrators and the users selected below. The Schildi app shows the QR code.</div>
+                    </div>
+                    <div style="margin-bottom: 1.8em;">
+                        <h3 class="checkboxListLabel">Users who may lock and unlock titles</h3>
+                        <div id="ReleaseManagers" class="checkboxList paperList" style="padding: .5em 1em;"></div>
+                        <div class="fieldDescription">They see locked titles, show QR codes, and can switch the setting above in the Schildi app. Administrators always can.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
                         <label><input is="emby-checkbox" type="checkbox" id="EnableLiveNotifications" /><span>Push native live session notifications (ISessionManager)</span></label>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
@@ -87,10 +96,27 @@
                     "EnableReleaseRadar", "EnableLiveNotifications", "AllowUserPrivacyOverrides"
                 ];
                 var page = document.querySelector("#SchildiConnectConfigPage");
+                var managers = page.querySelector("#ReleaseManagers");
+                function plainId(id) { return id.replace(/-/g, "").toLowerCase(); }
+                function showManagers(users, selected) {
+                    selected = selected.map(plainId);
+                    managers.innerHTML = "";
+                    users.filter(function (u) { return !u.Policy.IsAdministrator; }).forEach(function (u) {
+                        var label = document.createElement("label");
+                        label.innerHTML = '<input is="emby-checkbox" type="checkbox" /><span></span>';
+                        label.querySelector("span").textContent = u.Name;
+                        label.querySelector("input").value = u.Id;
+                        label.querySelector("input").checked = selected.indexOf(plainId(u.Id)) !== -1;
+                        managers.appendChild(label);
+                    });
+                }
                 page.addEventListener("pageshow", function () {
                     Dashboard.showLoadingMsg();
-                    ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+                    Promise.all([ApiClient.getPluginConfiguration(pluginId), ApiClient.getUsers()]).then(function (loaded) {
+                        var cfg = loaded[0];
+                        showManagers(loaded[1], cfg.ReleaseManagerUserIds || []);
                         checks.forEach(function (k) { page.querySelector("#" + k).checked = cfg[k] !== false; });
+                        page.querySelector("#LockNewItems").checked = cfg.LockNewItems === true;
                         page.querySelector("#PublicBaseUrl").value = cfg.PublicBaseUrl || "";
                         page.querySelector("#SeerrUrl").value = cfg.SeerrUrl || "";
                         page.querySelector("#RadarWebhookUrl").value = cfg.RadarWebhookUrl || "";
@@ -106,6 +132,8 @@
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
                         checks.forEach(function (k) { cfg[k] = page.querySelector("#" + k).checked; });
+                        cfg.LockNewItems = page.querySelector("#LockNewItems").checked;
+                        cfg.ReleaseManagerUserIds = Array.from(managers.querySelectorAll("input:checked"), function (i) { return i.value; });
                         cfg.PublicBaseUrl = page.querySelector("#PublicBaseUrl").value.trim();
                         cfg.SeerrUrl = page.querySelector("#SeerrUrl").value.trim();
                         cfg.RadarWebhookUrl = page.querySelector("#RadarWebhookUrl").value.trim();

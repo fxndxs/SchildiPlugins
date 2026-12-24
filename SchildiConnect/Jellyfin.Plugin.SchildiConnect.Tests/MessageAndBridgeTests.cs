@@ -82,7 +82,7 @@ public sealed class MessageAndBridgeTests
         Assert.Equal(ConnectOperationStatus.Ok, share.Status);
         Assert.StartsWith("/SchildiConnect/s/", share.Value!.SharePath);
 
-        var bridge = new BridgeController(msgService, voteService)
+        var bridge = new BridgeController(msgService, voteService, null!)
         {
             ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = new DefaultHttpContext() }
         };

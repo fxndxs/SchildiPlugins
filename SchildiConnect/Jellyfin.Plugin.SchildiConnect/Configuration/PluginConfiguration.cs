@@ -28,6 +28,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets whether the bundled release radar feed is enabled.</summary>
     public bool EnableReleaseRadar { get; set; } = true;
 
+    /// <summary>Gets or sets whether every newly added title stays hidden from ordinary users until its QR code is scanned.</summary>
+    public bool LockNewItems { get; set; }
+
+    /// <summary>Gets or sets the users who may see, lock, and unlock titles without being administrators.</summary>
+    public Guid[] ReleaseManagerUserIds { get; set; } = [];
+
     /// <summary>Gets or sets whether native ISessionManager live notifications are pushed.</summary>
     public bool EnableLiveNotifications { get; set; } = true;
 

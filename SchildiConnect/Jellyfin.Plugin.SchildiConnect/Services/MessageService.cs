@@ -109,6 +109,7 @@ public sealed class MessageService : IMessageService
     public ConnectPluginInfoDto GetPluginInfo(User? currentUser)
     {
         var cfg = _config.Current;
+        var isAdmin = currentUser is not null && ConnectHelper.IsAdmin(currentUser);
         return new ConnectPluginInfoDto
         {
             PluginName = "SchildiConnect",
@@ -126,7 +127,8 @@ public sealed class MessageService : IMessageService
             ReleaseRadarEnabled = cfg.EnableReleaseRadar,
             LiveNotificationsEnabled = cfg.EnableLiveNotifications,
             AllowUserPrivacyOverrides = cfg.AllowUserPrivacyOverrides,
-            IsAdmin = currentUser is not null && ConnectHelper.IsAdmin(currentUser),
+            LockNewItems = currentUser is not null && ConnectHelper.MayManageReleases(currentUser, cfg) ? cfg.LockNewItems : null,
+            IsAdmin = isAdmin,
             MaxMessageLength = cfg.GetEffectiveMaxMessageLength(),
             MaxRecipientsPerSend = cfg.GetEffectiveMaxRecipients(),
             DefaultShareExpirationDays = cfg.GetEffectiveDefaultShareExpirationDays()

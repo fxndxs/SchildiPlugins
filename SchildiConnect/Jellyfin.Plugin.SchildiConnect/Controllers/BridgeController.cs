@@ -8,7 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Jellyfin.Plugin.SchildiConnect.Controllers;
 
 /// <summary>
-/// Anonymous, privacy-preserving HTML bridge pages for QR codes (<c>/SchildiConnect/s/{code}</c> and <c>/SchildiConnect/v/{code}</c>).
+/// Anonymous, privacy-preserving HTML bridge pages for QR codes (<c>/SchildiConnect/s/{code}</c>, <c>/SchildiConnect/v/{code}</c>,
+/// and <c>/SchildiConnect/u/{code}</c>).
 /// Never leaks private item titles, posters, senders, or notes to unauthenticated visitors.
 /// </summary>
 [ApiController]
@@ -20,12 +21,14 @@ public sealed class BridgeController : ControllerBase
 
     private readonly IMessageService _messages;
     private readonly IVoteService _votes;
+    private readonly ReleaseService _releases;
 
     /// <summary>Initializes a new instance of <see cref="BridgeController"/>.</summary>
-    public BridgeController(IMessageService messages, IVoteService votes)
+    public BridgeController(IMessageService messages, IVoteService votes, ReleaseService releases)
     {
         _messages = messages;
         _votes = votes;
+        _releases = releases;
     }
 
     /// <summary>Renders the HTML bridge for a shared media QR code or short link.</summary>
@@ -105,6 +108,74 @@ public sealed class BridgeController : ControllerBase
             "Öffne die Abstimmung direkt in Schildi, um für deine Favoriten zu stimmen.",
             buttons,
             "SchildiConnect · Kandidaten werden erst nach Anmeldung in Schildi angezeigt."));
+    }
+
+    /// <summary>
+    /// Renders the page behind a locked title's QR code. Never unlocks: messengers and mail scanners open links on their own
+    /// to build a preview, only the button does it.
+    /// </summary>
+    [HttpGet("u/{code}")]
+    [Produces("text/html")]
+    public async Task<ContentResult> OpenUnlock([FromRoute] string code, CancellationToken ct = default)
+    {
+        ApplyPrivacyHeaders();
+        return await _releases.IsCodeLockedAsync(code, ct).ConfigureAwait(false) switch
+        {
+            null => UnknownUnlockCode(),
+            true => HtmlResult(StatusCodes.Status200OK, RenderHtml(
+                _messages.GetPluginInfo(null).ServerName,
+                "Neuer Titel – SchildiConnect",
+                "Hier wartet ein neuer Titel",
+                "Noch ist er für niemanden sichtbar. Mit einem Tipp schaltest du ihn für alle auf diesem Server frei.",
+                "<form method=\"post\"><button class=\"btn btn-primary\" type=\"submit\">Für alle freischalten</button></form>",
+                "SchildiConnect · Welcher Titel es ist, siehst du nach dem Freischalten.")),
+            false => Unlocked(code, "Schon freigeschaltet", "Diesen Titel hat bereits jemand freigeschaltet. Er steht allen zur Verfügung.")
+        };
+    }
+
+    /// <summary>Unlocks a title for everybody; the unguessable code is the permission, no sign-in needed.</summary>
+    [HttpPost("u/{code}")]
+    [Produces("text/html")]
+    public async Task<ContentResult> Unlock([FromRoute] string code, CancellationToken ct = default)
+    {
+        ApplyPrivacyHeaders();
+        var result = await _releases.UnlockAsync(code, ct).ConfigureAwait(false);
+        if (result.Value is null)
+        {
+            return UnknownUnlockCode();
+        }
+
+        if (result.Value.StillHidden)
+        {
+            return Unlocked(code, "Fast geschafft", "Diese Folge ist freigeschaltet. Sichtbar wird sie, sobald auch ihre Serie oder Staffel freigeschaltet ist.");
+        }
+
+        return result.Value.AlreadyUnlocked
+            ? Unlocked(code, "Schon freigeschaltet", "Diesen Titel hat bereits jemand freigeschaltet. Er steht allen zur Verfügung.")
+            : Unlocked(code, "Freigeschaltet!", "Der Titel ist ab sofort für alle auf diesem Server sichtbar.");
+    }
+
+    private ContentResult UnknownUnlockCode() => HtmlResult(StatusCodes.Status404NotFound, RenderHtml(
+        _messages.GetPluginInfo(null).ServerName,
+        "Code ungültig – SchildiConnect",
+        "Code nicht gefunden",
+        "Zu diesem Code gibt es keinen Titel. Vielleicht wurde er neu gesperrt und hat einen neuen QR-Code.",
+        $"<a class=\"btn btn-secondary\" href=\"{HtmlEscape($"{GetPathBase()}/web/")}\">Zu Jellyfin Web</a>",
+        "SchildiConnect"));
+
+    private ContentResult Unlocked(string code, string heading, string subtitle)
+    {
+        var info = _messages.GetPluginInfo(null);
+        var appUri = $"schildi://unlock/{Uri.EscapeDataString(code)}"
+            + (string.IsNullOrEmpty(info.ServerId) ? string.Empty : $"?serverId={Uri.EscapeDataString(info.ServerId)}");
+        return HtmlResult(StatusCodes.Status200OK, RenderHtml(
+            info.ServerName,
+            $"{heading} – SchildiConnect",
+            heading,
+            subtitle,
+            $"<a class=\"btn btn-primary\" href=\"{HtmlEscape(appUri)}\">In Schildi öffnen</a>\n"
+                + $"<a class=\"btn btn-secondary\" href=\"{HtmlEscape($"{GetPathBase()}/web/")}\">Zu Jellyfin Web</a>",
+            "SchildiConnect"));
     }
 
     private void ApplyPrivacyHeaders()

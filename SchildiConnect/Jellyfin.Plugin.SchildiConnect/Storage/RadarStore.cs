@@ -29,6 +29,9 @@ public interface IRadarStore
     /// <summary>Marks all unread feed events for a user as read.</summary>
     Task<int> MarkAllFeedReadAsync(Guid userId, CancellationToken ct);
 
+    /// <summary>Removes the events of all users that name one of the items.</summary>
+    Task<int> RemoveItemsAsync(IReadOnlySet<Guid> itemIds, CancellationToken ct);
+
     /// <summary>Prunes old radar feed events.</summary>
     Task<int> PruneAsync(DateTimeOffset nowUtc, TimeSpan retention, CancellationToken ct);
 }
@@ -149,6 +152,14 @@ public sealed class JsonRadarStore : IRadarStore, IDisposable
             }
 
             return (count, count > 0);
+        }, ct);
+
+    /// <inheritdoc />
+    public Task<int> RemoveItemsAsync(IReadOnlySet<Guid> itemIds, CancellationToken ct) =>
+        _file.UpdateAsync(s =>
+        {
+            var removed = s.Events.RemoveAll(e => itemIds.Contains(e.ItemId) || e.BundledItemIds.Any(itemIds.Contains));
+            return (removed, removed > 0);
         }, ct);
 
     /// <inheritdoc />

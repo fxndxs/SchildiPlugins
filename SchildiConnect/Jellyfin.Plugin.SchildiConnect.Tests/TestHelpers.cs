@@ -20,6 +20,7 @@ internal sealed class StaticConfigProvider(PluginConfiguration config, string ve
 {
     public PluginConfiguration Current { get; set; } = config;
     public string PluginVersion { get; } = version;
+    public void Save() { }
 }
 
 internal sealed class TempDataPathProvider : IPluginDataPathProvider, IDisposable

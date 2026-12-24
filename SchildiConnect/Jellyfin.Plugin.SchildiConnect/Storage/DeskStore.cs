@@ -34,6 +34,9 @@ public interface IDeskStore
         DateTimeOffset nowUtc,
         CancellationToken ct);
 
+    /// <summary>Puts requests fulfilled by this item back to Approved.</summary>
+    Task<int> ReopenFulfilledAsync(Guid itemId, DateTimeOffset nowUtc, CancellationToken ct);
+
     /// <summary>Adds an admin announcement.</summary>
     Task AddAnnouncementAsync(AnnouncementRecord announcement, CancellationToken ct);
 
@@ -172,6 +175,21 @@ public sealed class JsonDeskStore : IDeskStore, IDisposable
             }
 
             return (fulfilled, fulfilled.Count > 0);
+        }, ct);
+
+    /// <inheritdoc />
+    public Task<int> ReopenFulfilledAsync(Guid itemId, DateTimeOffset nowUtc, CancellationToken ct) =>
+        _file.UpdateAsync(s =>
+        {
+            var reopened = s.Requests.Where(r => r.Status == "Available" && r.FulfilledItemId == itemId).ToList();
+            foreach (var req in reopened)
+            {
+                req.Status = "Approved";
+                req.FulfilledItemId = null;
+                req.UpdatedAtUtc = nowUtc;
+            }
+
+            return (reopened.Count, reopened.Count > 0);
         }, ct);
 
     /// <inheritdoc />

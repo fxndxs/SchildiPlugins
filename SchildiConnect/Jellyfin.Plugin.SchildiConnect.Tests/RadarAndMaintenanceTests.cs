@@ -44,7 +44,7 @@ public sealed class RadarAndMaintenanceTests
         host.Setup(h => h.FriendlyName).Returns("Kino");
 
         var msgSvc = new MessageService(users.Object, library.Object, host.Object, msgStore, cfg, dispatcher, time);
-        var radarSvc = new RadarService(users.Object, library.Object, new Mock<IUserDataManager>().Object, radarStore, msgSvc, cfg, dispatcher, time);
+        var radarSvc = new RadarService(users.Object, library.Object, radarStore, msgSvc, cfg, dispatcher, time);
 
         var sub = await radarSvc.CreateSubscriptionAsync(lisa, new CreateRadarSubscriptionRequest
         {

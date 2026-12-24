@@ -48,6 +48,9 @@ public sealed class ConnectPluginInfoDto
     /// <summary>Gets or sets whether users may override their privacy preferences.</summary>
     public bool AllowUserPrivacyOverrides { get; set; }
 
+    /// <summary>Gets or sets whether new titles are locked until their QR code is scanned; only filled for users who may manage locked titles.</summary>
+    public bool? LockNewItems { get; set; }
+
     /// <summary>Gets or sets whether the calling user has administrator privileges.</summary>
     public bool IsAdmin { get; set; }
 

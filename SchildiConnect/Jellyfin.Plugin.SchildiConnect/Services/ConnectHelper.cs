@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
+using Jellyfin.Plugin.SchildiConnect.Configuration;
 using Jellyfin.Plugin.SchildiConnect.Models;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
@@ -15,6 +16,10 @@ internal static class ConnectHelper
     private const string CodeAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
     public static bool IsAdmin(User user) => user.HasPermission(PermissionKind.IsAdministrator);
+
+    /// <summary>Whether the user sees locked titles and may lock and unlock them: administrators and those selected in the settings.</summary>
+    public static bool MayManageReleases(User user, PluginConfiguration config) =>
+        IsAdmin(user) || config.ReleaseManagerUserIds.Contains(user.Id);
 
     public static bool IsDisabled(User user) => user.HasPermission(PermissionKind.IsDisabled);
 

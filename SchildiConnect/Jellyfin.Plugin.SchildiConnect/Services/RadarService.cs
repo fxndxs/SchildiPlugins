@@ -40,7 +40,6 @@ public sealed class RadarService : IRadarService
 
     private readonly IUserManager _userManager;
     private readonly ILibraryManager _libraryManager;
-    private readonly IUserDataManager _userDataManager;
     private readonly IRadarStore _store;
     private readonly IMessageService _messageService;
     private readonly IConnectConfigurationProvider _config;
@@ -51,19 +50,17 @@ public sealed class RadarService : IRadarService
     public RadarService(
         IUserManager userManager,
         ILibraryManager libraryManager,
-        IUserDataManager userDataManager,
         IRadarStore store,
         IMessageService messageService,
         IConnectConfigurationProvider config,
         ILiveNotificationDispatcher notifications)
-        : this(userManager, libraryManager, userDataManager, store, messageService, config, notifications, TimeProvider.System)
+        : this(userManager, libraryManager, store, messageService, config, notifications, TimeProvider.System)
     {
     }
 
     internal RadarService(
         IUserManager userManager,
         ILibraryManager libraryManager,
-        IUserDataManager userDataManager,
         IRadarStore store,
         IMessageService messageService,
         IConnectConfigurationProvider config,
@@ -72,7 +69,6 @@ public sealed class RadarService : IRadarService
     {
         _userManager = userManager;
         _libraryManager = libraryManager;
-        _userDataManager = userDataManager;
         _store = store;
         _messageService = messageService;
         _config = config;
@@ -212,9 +208,13 @@ public sealed class RadarService : IRadarService
         var now = _time.GetUtcNow();
 
         var ep = item as Episode;
-        var primaryItemId = ep is not null && ep.SeriesId != Guid.Empty ? ep.SeriesId : item.Id;
-        var bundleKey = ep is not null && ep.SeriesId != Guid.Empty
-            ? $"series:{ep.SeriesId:N}:s{ep.ParentIndexNumber ?? 0}"
+
+        // While the scan announces an episode, its SeriesId and SeriesName are still empty; only the folder leads to the series.
+        // Not written back: Jellyfin fills both in a moment later and saves only what has changed.
+        var seriesId = ep is null ? Guid.Empty : ep.SeriesId != Guid.Empty ? ep.SeriesId : ep.FindSeriesId();
+        var primaryItemId = seriesId != Guid.Empty ? seriesId : item.Id;
+        var bundleKey = seriesId != Guid.Empty
+            ? $"series:{seriesId:N}:s{ep?.ParentIndexNumber ?? 0}"
             : $"item:{item.Id:N}";
 
         var webhookTriggered = false;
@@ -232,11 +232,11 @@ public sealed class RadarService : IRadarService
                 continue;
             }
 
-            var reason = FindMatchReason(item, ep, user, subsByUser.GetValueOrDefault(user.Id));
-            if (reason is null && ep is not null && ep.SeriesId != Guid.Empty)
+            var reason = FindMatchReason(item, seriesId, user, subsByUser.GetValueOrDefault(user.Id));
+            if (reason is null && seriesId != Guid.Empty)
             {
                 var prefs = await _messageService.GetPreferencesAsync(user, ct).ConfigureAwait(false);
-                if (prefs.AutoTrackWatchedSeries && HasWatchedOrFavoritedSeries(user, ep.SeriesId))
+                if (prefs.AutoTrackWatchedSeries && HasWatchedOrFavoritedSeries(user, seriesId))
                 {
                     reason = "Deine Serie";
                 }
@@ -289,14 +289,13 @@ public sealed class RadarService : IRadarService
         }
     }
 
-    private string? FindMatchReason(BaseItem item, Episode? ep, User user, List<RadarSubscriptionRecord>? subs)
+    private string? FindMatchReason(BaseItem item, Guid seriesId, User user, List<RadarSubscriptionRecord>? subs)
     {
         if (subs is null || subs.Count == 0)
         {
             return null;
         }
 
-        var seriesId = ep?.SeriesId;
         var parentId = item.ParentId;
         var genres = item.Genres ?? [];
 
@@ -326,26 +325,25 @@ public sealed class RadarService : IRadarService
         return null;
     }
 
-    private bool HasWatchedOrFavoritedSeries(User user, Guid seriesId)
-    {
-        var series = ConnectHelper.GetAccessibleItem(_libraryManager, seriesId, user);
-        if (series is null)
-        {
-            return false;
-        }
-
-        var data = _userDataManager.GetUserData(user, series);
-        return data is not null && (data.IsFavorite || data.Played || data.PlayCount > 0);
-    }
+    /// <summary>
+    /// Asks the database: during a scan the cached series may carry outdated user data, and Jellyfin never marks
+    /// a series itself as played when somebody watches its episodes.
+    /// </summary>
+    private bool HasWatchedOrFavoritedSeries(User user, Guid seriesId) =>
+        _libraryManager.GetItemList(new InternalItemsQuery(user) { ItemIds = [seriesId], IsFavorite = true, Limit = 1 }).Count > 0
+        || _libraryManager.GetItemList(new InternalItemsQuery(user) { AncestorIds = [seriesId], IncludeItemTypes = [BaseItemKind.Episode], IsPlayed = true, Limit = 1 }).Count > 0;
 
     private static string BuildHeadline(BaseItem item, Episode? ep, int bundledCount)
     {
-        if (ep is not null && !string.IsNullOrWhiteSpace(ep.SeriesName))
+        var seriesName = string.IsNullOrWhiteSpace(ep?.SeriesName) ? ep?.Series?.Name : ep.SeriesName;
+        if (ep is not null && !string.IsNullOrWhiteSpace(seriesName))
         {
+            // Before the metadata arrives, the name is just the file name.
+            var title = ep.Name == Path.GetFileNameWithoutExtension(ep.Path) ? string.Empty : $" „{ep.Name}“";
             var seasonLabel = ep.ParentIndexNumber.HasValue ? $"Staffel {ep.ParentIndexNumber.Value}" : "Neue Folgen";
             return bundledCount > 1
-                ? $"{ep.SeriesName} · {seasonLabel} ({bundledCount} Folgen neu)"
-                : $"{ep.SeriesName} · S{ep.ParentIndexNumber ?? 1}E{ep.IndexNumber ?? 1} „{ep.Name}“";
+                ? $"{seriesName} · {seasonLabel} ({bundledCount} Folgen neu)"
+                : $"{seriesName} · S{ep.ParentIndexNumber ?? 1}E{ep.IndexNumber ?? 1}{title}";
         }
 
         return $"Neu verfügbar: {item.Name}";
