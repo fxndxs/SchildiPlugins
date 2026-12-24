@@ -1,7 +1,7 @@
 ---
 name: "SchildiConnect"
 guid: "9c7a3e51-2b4d-4e86-a1f9-6d2c8e4b7a30"
-version: "2.3.0.0"
+version: "2.4.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "In-server recommendations, QR share links, movie-night voting, issue reports, media requests, server announcements, and release radar for Jellyfin."
@@ -17,7 +17,7 @@ imagePath: "icon.png"
 artifacts:
 - "Jellyfin.Plugin.SchildiConnect.dll"
 changelog: >
-  Release v2.3.0: hold titles back until their QR code is scanned. Admins and selected users lock movies,
-  series, seasons or single episodes (or everything new via a switch); nobody else sees them until somebody
-  opens the code and presses the button, no login needed. Release radar: new episodes of followed, favorited
-  or watched series are announced again (they were missing), and a replaced file no longer counts as new.
+  Release v2.4.0: one QR code can now unlock several titles at once, for example three new episodes of a season.
+  Media wishes are fulfilled automatically again when only their TMDB number matches, and release radar
+  subscriptions to genres, people and artists finally report new titles: new files are announced once Jellyfin has
+  read their metadata, a few seconds after the scan, instead of before.
