@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiConnect/icon.png",
     "versions": [
       {
+        "version": "2.5.0.0",
+        "changelog": "Release v2.5.0: scanning an unlock QR code on an iPhone, iPad or Mac now opens Schildi, which unlocks the titles and celebrates them with an animation; without the app, a button on the page still does it. Opening the page alone never unlocks anything. The release radar tells admins and selected users which titles of an entry they can lock, so the app can lock them with a swipe, and unlocking from the app now names all unlocked titles.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildiconnect-v2.5.0/SchildiConnect_2.5.0.0.zip",
+        "checksum": "ad23456b22d0b2d208db38736ad4fc50",
+        "timestamp": "2026-12-24T19:17:31Z"
+      },
+      {
         "version": "2.4.0.0",
         "changelog": "Release v2.4.0: one QR code can now unlock several titles at once, for example three new episodes of a season. Media wishes are fulfilled automatically again when only their TMDB number matches, and release radar subscriptions to genres, people and artists finally report new titles: new files are announced once Jellyfin has read their metadata, a few seconds after the scan, instead of before.",
         "targetAbi": "12.4.0.0",
