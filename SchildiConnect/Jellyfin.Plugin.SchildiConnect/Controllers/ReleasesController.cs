@@ -57,9 +57,13 @@ public sealed class ReleasesController : ControllerBase
         return ControllerAuthHelper.ToNoContentResult(this, _service.SetLockNewItems(user, request.Enabled));
     }
 
-    /// <summary>Unlocks a title for everybody and returns its item ID, so the app can open it.</summary>
+    /// <summary>Unlocks the titles behind a code for everybody and names them, so the app can celebrate and open them.</summary>
     [HttpPost("{code}/Unlock")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<ReleaseUnlockDto>> Unlock([FromRoute] string code, CancellationToken ct = default) =>
-        ControllerAuthHelper.ToActionResult(this, await _service.UnlockAsync(code, ct).ConfigureAwait(false));
+    public async Task<ActionResult<ReleaseUnlockDto>> Unlock([FromRoute] string code, CancellationToken ct = default)
+    {
+        var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
+        if (user is null) return Unauthorized();
+        return ControllerAuthHelper.ToActionResult(this, await _service.UnlockAsync(code, user, ct).ConfigureAwait(false));
+    }
 }

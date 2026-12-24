@@ -156,6 +156,7 @@ public sealed class RadarService : IRadarService
         var unread = all.Count(e => !e.IsRead);
         var filtered = unreadOnly ? all.Where(e => !e.IsRead).ToList() : all;
 
+        var mayLock = ConnectHelper.MayManageReleases(user, _config.Current);
         var items = filtered.Take(Math.Clamp(limit, 1, 100))
             .Select(e =>
             {
@@ -168,6 +169,9 @@ public sealed class RadarService : IRadarService
                     Headline = e.Headline,
                     Reason = e.Reason,
                     BundledCount = Math.Max(1, e.BundledItemIds.Count),
+                    LockableItemIds = mayLock
+                        ? e.BundledItemIds.Where(id => ConnectHelper.GetAccessibleItem(_libraryManager, id, user) is { } i && ReleaseService.IsLockable(i)).ToList()
+                        : [],
                     UpdatedAtUtc = e.UpdatedAtUtc,
                     IsRead = e.IsRead
                 };

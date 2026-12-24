@@ -15,7 +15,7 @@ Einheitlicher Kommunikations- und Interaktions-Hub für Jellyfin-Server (GUID `9
 ## ✨ Funktionen
 
 - **Direktnachrichten & Quick-Reactions:** Filme, Serien, Staffeln und Folgen an andere Nutzer auf demselben Server empfehlen — mit Notiz, Spoiler-Schutz, optionalem Start-Zeitstempel, nativen `ISessionManager`-Live-Bannern und Ein-Klick-Reaktionen (`Watched`, `Watchlisted`, `Thanks`, `Reply`).
-- **Freischalten per QR-Code:** Admins und in den Plugin-Einstellungen ausgewählte Nutzer sperren Filme, Serien, Staffeln oder einzelne Folgen (oder per Schalter `LockNewItems` alles Neue). Gesperrte Titel sehen nur sie; wer den QR-Code scannt und auf „Für alle freischalten“ tippt, macht sie für alle sichtbar. Mehrere Titel können sich einen gemeinsamen Code teilen. Technisch trägt der Titel den Tag `schildigesperrt`, den alle anderen in ihren blockierten Tags haben – Jellyfin selbst blendet ihn überall aus. Bis dahin melden weder Radar noch Wünsche den Titel.
+- **Freischalten per QR-Code:** Admins und in den Plugin-Einstellungen ausgewählte Nutzer sperren Filme, Serien, Staffeln oder einzelne Folgen (oder per Schalter `LockNewItems` alles Neue). Gesperrte Titel sehen nur sie; wer den QR-Code scannt und auf „Für alle freischalten“ tippt, macht sie für alle sichtbar. Mehrere Titel können sich einen gemeinsamen Code teilen. Auf iPhone, iPad und Mac öffnet die Seite gleich Schildi, das freischaltet und den Fund feiert; ohne App geht es per Knopf. Technisch trägt der Titel den Tag `schildigesperrt`, den alle anderen in ihren blockierten Tags haben – Jellyfin selbst blendet ihn überall aus. Bis dahin melden weder Radar noch Wünsche den Titel.
 - **Kurz-Links & QR-Code-Bridges:** Datenschutzfreundliche HTML-Weiterleitungen unter `/SchildiConnect/s/{code}` (Medien-Share) und `/SchildiConnect/v/{code}` (Filmabend-Lobby), die ohne Anmeldung keinerlei private Metadaten preisgeben.
 - **Filmabend-Abstimmung & Match-Finder:** Gemeinsame Abstimmungsrunden mit manuellen oder automatisch gefilterten Kandidaten (inkl. Zugriffs- und Ungesehen-Prüfung) sowie asynchronem Swipe-Match-Finder.
 - **Desk (Probleme, Wünsche, Pinnwand):** Technische Wiedergabe-Fehlermeldungen (inkl. serverseitigem Dateinamen für Admins), schlanke Medienwünsche mit automatischer Erfüllung, sobald ein neuer Titel seine Metadaten hat, und zeitgesteuerte Admin-Ankündigungen.
@@ -36,8 +36,8 @@ Einheitlicher Kommunikations- und Interaktions-Hub für Jellyfin-Server (GUID `9
 | `DELETE` | `/SchildiConnect/Desk/Requests/{id}` | Wunsch zurückziehen (eigene; Admins jeden) |
 | `GET` / `POST` | `/SchildiConnect/Releases` | Gesperrte Titel auflisten, Film/Serie/Staffel/Folge sperren (`ItemId`) oder mehrere mit gemeinsamem Code (`ItemIds`) (Admins und ausgewählte Nutzer) |
 | `PUT` | `/SchildiConnect/Releases/LockNewItems` | „Neue Titel sperren“ umschalten (Admins und ausgewählte Nutzer) |
-| `GET` / `POST` | `/SchildiConnect/u/{code}` | QR-Seite ohne Anmeldung: `GET` zeigt den Knopf, erst `POST` schaltet frei |
-| `POST` | `/SchildiConnect/Releases/{code}/Unlock` | Freischalten aus der App, liefert die Titel-Id |
+| `GET` / `POST` | `/SchildiConnect/u/{code}` | QR-Seite ohne Anmeldung: `GET` leitet nach Schildi weiter oder zeigt den Knopf, erst `POST` schaltet frei |
+| `POST` | `/SchildiConnect/Releases/{code}/Unlock` | Freischalten aus der App, nennt die freigeschalteten Titel |
 | `GET` / `POST` | `/SchildiConnect/Radar/Subscriptions` · `/Feed` | Neuheiten-Radar-Abos & gebündelter Benachrichtigungs-Feed |
 
 ---

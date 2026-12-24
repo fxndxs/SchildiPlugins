@@ -53,6 +53,9 @@ public sealed class RadarFeedItemDto
     /// <summary>Gets or sets how many newly added items were bundled into this entry.</summary>
     public int BundledCount { get; set; } = 1;
 
+    /// <summary>Gets or sets the titles of this entry the user may lock under one code; empty for everybody else (since 2.5).</summary>
+    public IReadOnlyList<Guid> LockableItemIds { get; set; } = [];
+
     /// <summary>Gets or sets creation/update timestamp.</summary>
     public DateTimeOffset UpdatedAtUtc { get; set; }
 

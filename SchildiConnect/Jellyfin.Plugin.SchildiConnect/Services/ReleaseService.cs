@@ -171,8 +171,8 @@ public sealed class ReleaseService : IDisposable
         return records.Count == 0 ? null : records.Count(r => r.UnlockedAtUtc is null);
     }
 
-    /// <summary>Unlocks the titles behind a code for everybody. The code is the permission, so no user is needed.</summary>
-    public async Task<ConnectOperationResult<ReleaseUnlockDto>> UnlockAsync(string code, CancellationToken ct)
+    /// <summary>Unlocks the titles behind a code for everybody. The code is the permission; the user only decides which titles the answer names.</summary>
+    public async Task<ConnectOperationResult<ReleaseUnlockDto>> UnlockAsync(string code, User? user, CancellationToken ct)
     {
         var now = _time.GetUtcNow();
         IReadOnlyList<ReleaseRecord> records;
@@ -217,7 +217,11 @@ public sealed class ReleaseService : IDisposable
         return ConnectOperationResult<ReleaseUnlockDto>.Ok(new ReleaseUnlockDto
         {
             ItemId = items.FirstOrDefault(i => !IsHeldBack(i))?.Id ?? records[0].ItemId,
+            PublicUrl = PublicUrl($"/SchildiConnect/u/{code}"),
             TitleCount = records.Count,
+            Items = user is null
+                ? []
+                : items.Where(i => ConnectHelper.GetAccessibleItem(_library, i.Id, user) is not null).Select(i => ConnectHelper.ToItemSummary(i, i.Id)).ToList(),
             AlreadyUnlocked = released.Count == 0,
             StillHidden = items.Count > 0 && items.All(IsHeldBack)
         });
@@ -317,7 +321,7 @@ public sealed class ReleaseService : IDisposable
 
     private static bool HasLockTag(BaseItem? item) => item?.Tags?.Any(IsLockTag) == true;
 
-    private static bool IsLockable(BaseItem item) => !item.IsVirtualItem && LockableKinds.Contains(item.GetBaseItemKind());
+    internal static bool IsLockable(BaseItem item) => !item.IsVirtualItem && LockableKinds.Contains(item.GetBaseItemKind());
 
     /// <summary>Whether the item or anything it belongs to is locked.</summary>
     internal static bool IsHeldBack(BaseItem item) => item switch
@@ -391,6 +395,9 @@ public sealed class ReleaseService : IDisposable
         }
     }
 
+    private string? PublicUrl(string path) =>
+        _config.Current.GetNormalizedPublicBaseUrl() is { } publicBase ? publicBase + path : null;
+
     /// <summary>Turns the locked titles of one code into what the app shows.</summary>
     private ReleaseDto Map(IEnumerable<(ReleaseRecord Record, BaseItem Item)> locked)
     {
@@ -398,12 +405,11 @@ public sealed class ReleaseService : IDisposable
         var items = entries.Select(l => ConnectHelper.ToItemSummary(l.Item, l.Item.Id)).ToList();
         var code = entries[0].Record.Code;
         var path = $"/SchildiConnect/u/{code}";
-        var publicBase = _config.Current.GetNormalizedPublicBaseUrl();
         return new ReleaseDto
         {
             Code = code,
             UnlockPath = path,
-            PublicUrl = publicBase is null ? null : publicBase + path,
+            PublicUrl = PublicUrl(path),
             ItemId = items[0].ItemId,
             Item = items[0],
             Items = items,

@@ -48,8 +48,14 @@ public sealed class ReleaseUnlockDto
     /// <summary>Gets or sets the unlocked item ID; the first title if the code unlocked several.</summary>
     public Guid ItemId { get; set; }
 
+    /// <summary>Gets or sets the scanned address if a public one is configured, so the app can redraw the same QR code (since 2.5).</summary>
+    public string? PublicUrl { get; set; }
+
     /// <summary>Gets or sets how many titles share this code.</summary>
     public int TitleCount { get; set; }
+
+    /// <summary>Gets or sets the titles behind the code, as far as the caller can open their libraries (since 2.5).</summary>
+    public IReadOnlyList<SharedItemSummaryDto> Items { get; set; } = [];
 
     /// <summary>Gets or sets whether somebody else had already unlocked it.</summary>
     public bool AlreadyUnlocked { get; set; }

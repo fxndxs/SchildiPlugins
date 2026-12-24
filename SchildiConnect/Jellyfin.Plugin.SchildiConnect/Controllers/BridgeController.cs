@@ -112,7 +112,8 @@ public sealed class BridgeController : ControllerBase
 
     /// <summary>
     /// Renders the page behind a locked title's QR code. Never unlocks: messengers and mail scanners open links on their own
-    /// to build a preview, only the button does it.
+    /// to build a preview. On Apple devices the page forwards to Schildi, which unlocks and celebrates; the button is for
+    /// everybody without the app.
     /// </summary>
     [HttpGet("u/{code}")]
     [Produces("text/html")]
@@ -128,14 +129,14 @@ public sealed class BridgeController : ControllerBase
                 "Neuer Titel – SchildiConnect",
                 "Hier wartet ein neuer Titel",
                 "Noch ist er für niemanden sichtbar. Mit einem Tipp schaltest du ihn für alle auf diesem Server frei.",
-                "<form method=\"post\"><button class=\"btn btn-primary\" type=\"submit\">Für alle freischalten</button></form>",
+                UnlockButtons(code),
                 "SchildiConnect · Welcher Titel es ist, siehst du nach dem Freischalten.")),
             var count => HtmlResult(StatusCodes.Status200OK, RenderHtml(
                 _messages.GetPluginInfo(null).ServerName,
                 "Neue Titel – SchildiConnect",
                 $"Hier warten {count} neue Titel",
                 "Noch sind sie für niemanden sichtbar. Mit einem Tipp schaltest du sie für alle auf diesem Server frei.",
-                "<form method=\"post\"><button class=\"btn btn-primary\" type=\"submit\">Für alle freischalten</button></form>",
+                UnlockButtons(code),
                 "SchildiConnect · Welche Titel es sind, siehst du nach dem Freischalten."))
         };
     }
@@ -146,7 +147,7 @@ public sealed class BridgeController : ControllerBase
     public async Task<ContentResult> Unlock([FromRoute] string code, CancellationToken ct = default)
     {
         ApplyPrivacyHeaders();
-        var result = await _releases.UnlockAsync(code, ct).ConfigureAwait(false);
+        var result = await _releases.UnlockAsync(code, null, ct).ConfigureAwait(false);
         if (result.Value is null)
         {
             return UnknownUnlockCode();
@@ -179,18 +180,29 @@ public sealed class BridgeController : ControllerBase
 
     private ContentResult Unlocked(string code, string heading, string subtitle)
     {
-        var info = _messages.GetPluginInfo(null);
-        var appUri = $"schildi://unlock/{Uri.EscapeDataString(code)}"
-            + (string.IsNullOrEmpty(info.ServerId) ? string.Empty : $"?serverId={Uri.EscapeDataString(info.ServerId)}");
         return HtmlResult(StatusCodes.Status200OK, RenderHtml(
-            info.ServerName,
+            _messages.GetPluginInfo(null).ServerName,
             $"{heading} – SchildiConnect",
             heading,
             subtitle,
-            $"<a class=\"btn btn-primary\" href=\"{HtmlEscape(appUri)}\">In Schildi öffnen</a>\n"
+            $"<a class=\"btn btn-primary\" href=\"{HtmlEscape(UnlockAppUri(code))}\">In Schildi öffnen</a>\n"
                 + $"<a class=\"btn btn-secondary\" href=\"{HtmlEscape($"{GetPathBase()}/web/")}\">Zu Jellyfin Web</a>",
             "SchildiConnect"));
     }
+
+    private string UnlockAppUri(string code)
+    {
+        var serverId = _messages.GetPluginInfo(null).ServerId;
+        return $"schildi://unlock/{Uri.EscapeDataString(code)}"
+            + (string.IsNullOrEmpty(serverId) ? string.Empty : $"?serverId={Uri.EscapeDataString(serverId)}");
+    }
+
+    // Both parts of the URI are percent-encoded, so it can neither leave the attribute nor the script.
+    // An iPad calls itself a Macintosh.
+    private string UnlockButtons(string code) =>
+        $"<a class=\"btn btn-primary\" id=\"app\" href=\"{HtmlEscape(UnlockAppUri(code))}\">In Schildi freischalten</a>\n"
+            + "<form method=\"post\"><button class=\"btn btn-secondary\" type=\"submit\">Ohne App für alle freischalten</button></form>\n"
+            + "<script>if (/iPhone|iPad|Macintosh/.test(navigator.userAgent)) location.href = document.getElementById(\"app\").href;</script>";
 
     private void ApplyPrivacyHeaders()
     {

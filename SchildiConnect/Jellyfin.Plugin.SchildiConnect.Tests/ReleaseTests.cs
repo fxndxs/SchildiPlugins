@@ -79,6 +79,7 @@ public sealed class ReleaseTests : IDisposable
         {
             var preview = await page.OpenUnlock(code);
             Assert.Contains("<form method=\"post\">", preview.Content);
+            Assert.Contains($"href=\"schildi://unlock/{code}", preview.Content);
             Assert.DoesNotContain("Dune", preview.Content);
         }
 
@@ -116,12 +117,12 @@ public sealed class ReleaseTests : IDisposable
     {
         var movie = Add(TestFactories.CreateMovie("Dune"));
         var used = (await _service.LockAsync(_admin, [movie.Id], default)).Value!.Code;
-        await _service.UnlockAsync(used, default);
+        await _service.UnlockAsync(used, _guest, default);
 
         var fresh = (await _service.LockAsync(_admin, [movie.Id], default)).Value!.Code;
 
         Assert.NotEqual(used, fresh);
-        Assert.Equal(ConnectOperationStatus.NotFound, (await _service.UnlockAsync(used, default)).Status);
+        Assert.Equal(ConnectOperationStatus.NotFound, (await _service.UnlockAsync(used, _guest, default)).Status);
         Assert.True(IsLocked(movie));
     }
 
@@ -154,7 +155,7 @@ public sealed class ReleaseTests : IDisposable
         Assert.True(await _service.HoldBackNewItemAsync(better, default));
         Assert.True(IsLocked(better));
 
-        Assert.Equal(better.Id, (await _service.UnlockAsync(code, default)).Value!.ItemId);
+        Assert.Equal(better.Id, (await _service.UnlockAsync(code, _guest, default)).Value!.ItemId);
         Assert.False(IsLocked(better));
     }
 
@@ -173,7 +174,7 @@ public sealed class ReleaseTests : IDisposable
         Assert.False(IsLocked(season) || IsLocked(episode));
 
         var code = Assert.Single((await _service.GetLockedAsync(_admin, default)).Value!).Code;
-        await _service.UnlockAsync(code, default);
+        await _service.UnlockAsync(code, _guest, default);
         _radar.Verify(r => r.OnItemAddedAsync(episode, It.IsAny<CancellationToken>()), Times.Once);
 
         // Next week's episode gets its own code.
@@ -210,7 +211,7 @@ public sealed class ReleaseTests : IDisposable
         Assert.Equal(["Wüste", ReleaseService.LockTag], movie.Tags);
         Assert.Equal(ItemUpdateType.None, await _service.EnforceAsync(other, default));
 
-        await _service.UnlockAsync(code, default);
+        await _service.UnlockAsync(code, _guest, default);
         movie.Tags = ["Wüste", ReleaseService.LockTag]; // read back from an old NFO
         await _service.EnforceAsync(movie, default);
         Assert.Equal(["Wüste"], movie.Tags);
@@ -255,15 +256,16 @@ public sealed class ReleaseTests : IDisposable
         Assert.Equal(ConnectOperationStatus.NotFound, (await _service.LockAsync(_admin, [episodes[3].Id, Guid.NewGuid()], default)).Status);
         Assert.False(IsLocked(episodes[3]));
 
-        var result = (await _service.UnlockAsync(shared.Code, default)).Value!;
+        var result = (await _service.UnlockAsync(shared.Code, _guest, default)).Value!;
         Assert.Equal((episodes[0].Id, 3, false, false), (result.ItemId, result.TitleCount, result.AlreadyUnlocked, result.StillHidden));
+        Assert.Equal(["Folge 1", "Folge 2", "Folge 3"], result.Items.Select(i => i.Name));
         Assert.DoesNotContain(episodes, IsLocked);
         _radar.Verify(r => r.OnItemAddedAsync(It.IsAny<Episode>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
-        Assert.True((await _service.UnlockAsync(shared.Code, default)).Value!.AlreadyUnlocked);
+        Assert.True((await _service.UnlockAsync(shared.Code, _guest, default)).Value!.AlreadyUnlocked);
 
         // Locked again, the used code must not work a second time.
         await _service.LockAsync(_admin, [episodes[0].Id], default);
-        await _service.UnlockAsync(shared.Code, default);
+        await _service.UnlockAsync(shared.Code, _guest, default);
         Assert.True(IsLocked(episodes[0]));
     }
 
@@ -275,7 +277,7 @@ public sealed class ReleaseTests : IDisposable
         var episode = Add(EpisodeFile(series, season, 1, "1.mkv"));
 
         var code = (await _service.LockAsync(_admin, [episode.Id, season.Id], default)).Value!.Code;
-        var result = (await _service.UnlockAsync(code, default)).Value!;
+        var result = (await _service.UnlockAsync(code, _guest, default)).Value!;
 
         Assert.False(result.StillHidden);
         Assert.False(IsLocked(season) || IsLocked(episode));

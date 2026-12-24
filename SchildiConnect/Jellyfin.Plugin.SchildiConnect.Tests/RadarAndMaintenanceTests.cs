@@ -63,6 +63,10 @@ public sealed class RadarAndMaintenanceTests
         Assert.Single(feed.Value!.Items);
         Assert.Equal(2, feed.Value.Items[0].BundledCount);
         Assert.Contains("2 Folgen neu", feed.Value.Items[0].Headline);
+        Assert.Empty(feed.Value.Items[0].LockableItemIds);
+        cfg.Current.ReleaseManagerUserIds = [lisa.Id];
+        feed = await radarSvc.GetFeedAsync(lisa, unreadOnly: false, limit: 20, CancellationToken.None);
+        Assert.Equal([ep1.Id, ep2.Id], feed.Value!.Items[0].LockableItemIds);
         Assert.Single(dispatcher.Webhooks); // Fired once on bundle creation, not spammed per episode
     }
 
