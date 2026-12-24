@@ -3,6 +3,7 @@ using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.SchildiConnect.Models;
 using Jellyfin.Plugin.SchildiConnect.Storage;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Audio;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 
@@ -208,14 +209,20 @@ public sealed class RadarService : IRadarService
         var now = _time.GetUtcNow();
 
         var ep = item as Episode;
-
-        // While the scan announces an episode, its SeriesId and SeriesName are still empty; only the folder leads to the series.
-        // Not written back: Jellyfin fills both in a moment later and saves only what has changed.
-        var seriesId = ep is null ? Guid.Empty : ep.SeriesId != Guid.Empty ? ep.SeriesId : ep.FindSeriesId();
+        var seriesId = ep?.SeriesId ?? Guid.Empty;
         var primaryItemId = seriesId != Guid.Empty ? seriesId : item.Id;
         var bundleKey = seriesId != Guid.Empty
             ? $"series:{seriesId:N}:s{ep?.ParentIndexNumber ?? 0}"
             : $"item:{item.Id:N}";
+
+        IReadOnlyList<string> credits = allSubs.Any(s => s.Kind is "Artist" or "Author" or "Person")
+            ?
+            [
+                .. _libraryManager.GetPeople(item).Select(p => p.Name),
+                .. (item as IHasAlbumArtist)?.AlbumArtists ?? [],
+                .. (item as IHasArtist)?.Artists ?? []
+            ]
+            : [];
 
         var webhookTriggered = false;
         string? webhookHeadline = null;
@@ -232,7 +239,7 @@ public sealed class RadarService : IRadarService
                 continue;
             }
 
-            var reason = FindMatchReason(item, seriesId, user, subsByUser.GetValueOrDefault(user.Id));
+            var reason = FindMatchReason(item, seriesId, credits, subsByUser.GetValueOrDefault(user.Id));
             if (reason is null && seriesId != Guid.Empty)
             {
                 var prefs = await _messageService.GetPreferencesAsync(user, ct).ConfigureAwait(false);
@@ -289,7 +296,7 @@ public sealed class RadarService : IRadarService
         }
     }
 
-    private string? FindMatchReason(BaseItem item, Guid seriesId, User user, List<RadarSubscriptionRecord>? subs)
+    private string? FindMatchReason(BaseItem item, Guid seriesId, IReadOnlyList<string> credits, List<RadarSubscriptionRecord>? subs)
     {
         if (subs is null || subs.Count == 0)
         {
@@ -316,7 +323,8 @@ public sealed class RadarService : IRadarService
 
             if (sub.Kind is "Artist" or "Author" or "Person"
                 && sub.TargetId.HasValue
-                && (sub.TargetId.Value == parentId || sub.TargetId.Value == item.Id))
+                && (sub.TargetId.Value == parentId || sub.TargetId.Value == item.Id
+                    || credits.Contains(sub.TargetName, StringComparer.OrdinalIgnoreCase)))
             {
                 return $"Folgt: {sub.TargetName}";
             }
@@ -335,15 +343,14 @@ public sealed class RadarService : IRadarService
 
     private static string BuildHeadline(BaseItem item, Episode? ep, int bundledCount)
     {
-        var seriesName = string.IsNullOrWhiteSpace(ep?.SeriesName) ? ep?.Series?.Name : ep.SeriesName;
-        if (ep is not null && !string.IsNullOrWhiteSpace(seriesName))
+        if (ep is not null && !string.IsNullOrWhiteSpace(ep.SeriesName))
         {
-            // Before the metadata arrives, the name is just the file name.
+            // Without metadata, the name is just the file name.
             var title = ep.Name == Path.GetFileNameWithoutExtension(ep.Path) ? string.Empty : $" „{ep.Name}“";
             var seasonLabel = ep.ParentIndexNumber.HasValue ? $"Staffel {ep.ParentIndexNumber.Value}" : "Neue Folgen";
             return bundledCount > 1
-                ? $"{seriesName} · {seasonLabel} ({bundledCount} Folgen neu)"
-                : $"{seriesName} · S{ep.ParentIndexNumber ?? 1}E{ep.IndexNumber ?? 1}{title}";
+                ? $"{ep.SeriesName} · {seasonLabel} ({bundledCount} Folgen neu)"
+                : $"{ep.SeriesName} · S{ep.ParentIndexNumber ?? 1}E{ep.IndexNumber ?? 1}{title}";
         }
 
         return $"Neu verfügbar: {item.Name}";

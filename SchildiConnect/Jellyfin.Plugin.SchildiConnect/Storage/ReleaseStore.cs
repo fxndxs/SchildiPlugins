@@ -6,7 +6,7 @@ namespace Jellyfin.Plugin.SchildiConnect.Storage;
 /// </summary>
 public sealed class ReleaseRecord
 {
-    /// <summary>Gets or sets the secret code printed as QR.</summary>
+    /// <summary>Gets or sets the secret code printed as QR. Titles locked together share it.</summary>
     public string Code { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the locked item ID.</summary>
@@ -37,6 +37,10 @@ public sealed class ReleaseStore : IDisposable
     public Task<ReleaseRecord?> FindAsync(Func<ReleaseRecord, bool> predicate, CancellationToken ct) =>
         _file.ReadAsync(s => s.Releases.FirstOrDefault(predicate), ct);
 
+    /// <summary>Returns all records of a code, unlocked ones included.</summary>
+    public Task<IReadOnlyList<ReleaseRecord>> GetByCodeAsync(string code, CancellationToken ct) =>
+        _file.ReadAsync<IReadOnlyList<ReleaseRecord>>(s => s.Releases.Where(r => string.Equals(r.Code, code, StringComparison.Ordinal)).ToList(), ct);
+
     /// <summary>
     /// Returns the item's locked record, creating it if needed. A record that was already unlocked is replaced:
     /// its code is known to whoever scanned it and must not work a second time.
@@ -63,18 +67,32 @@ public sealed class ReleaseStore : IDisposable
             return (created, true);
         }, ct);
 
-    /// <summary>Marks a code as used; returns null for an unknown code.</summary>
-    public Task<ReleaseRecord?> UnlockAsync(string code, DateTimeOffset nowUtc, CancellationToken ct) =>
+    /// <summary>
+    /// Gives the locked items one common code and returns it. Their previous codes stop working;
+    /// the same selection keeps the code it already shares.
+    /// </summary>
+    public Task<string> ShareCodeAsync(IReadOnlySet<Guid> itemIds, string newCode, CancellationToken ct) =>
         _file.UpdateAsync(s =>
         {
-            var record = s.Releases.FirstOrDefault(r => string.Equals(r.Code, code, StringComparison.Ordinal));
-            if (record is null or { UnlockedAtUtc: not null })
+            var records = s.Releases.Where(r => r.UnlockedAtUtc is null && itemIds.Contains(r.ItemId)).ToList();
+            var code = records[0].Code;
+            if (records.All(r => r.Code == code) && s.Releases.Count(r => r.Code == code) == records.Count)
             {
-                return (record, false);
+                return (code, false);
             }
 
-            record.UnlockedAtUtc = nowUtc;
-            return (record, true);
+            records.ForEach(r => r.Code = newCode);
+            return (newCode, true);
+        }, ct);
+
+    /// <summary>Marks a code as used and returns all its records; empty for an unknown code.</summary>
+    public Task<IReadOnlyList<ReleaseRecord>> UnlockAsync(string code, DateTimeOffset nowUtc, CancellationToken ct) =>
+        _file.UpdateAsync<IReadOnlyList<ReleaseRecord>>(s =>
+        {
+            var records = s.Releases.Where(r => string.Equals(r.Code, code, StringComparison.Ordinal)).ToList();
+            var locked = records.Where(r => r.UnlockedAtUtc is null).ToList();
+            locked.ForEach(r => r.UnlockedAtUtc = nowUtc);
+            return (records, locked.Count > 0);
         }, ct);
 
     /// <inheritdoc />

@@ -68,7 +68,7 @@ public sealed class ReleaseTests : IDisposable
     public async Task OnlyTheButtonUnlocks_NeverTheLinkItself()
     {
         var movie = Add(TestFactories.CreateMovie("Dune"));
-        var code = (await _service.LockAsync(_admin, movie.Id, default)).Value!.Code;
+        var code = (await _service.LockAsync(_admin, [movie.Id], default)).Value!.Code;
         var page = new BridgeController(_messages.Object, null!, _service)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
@@ -101,12 +101,12 @@ public sealed class ReleaseTests : IDisposable
     {
         var movie = Add(TestFactories.CreateMovie("Dune"));
 
-        Assert.Equal(ConnectOperationStatus.Forbidden, (await _service.LockAsync(_guest, movie.Id, default)).Status);
+        Assert.Equal(ConnectOperationStatus.Forbidden, (await _service.LockAsync(_guest, [movie.Id], default)).Status);
         Assert.Equal(ConnectOperationStatus.Forbidden, (await _service.GetLockedAsync(_guest, default)).Status);
         Assert.False(IsLocked(movie));
 
-        var first = await _service.LockAsync(_admin, movie.Id, default);
-        var second = await _service.LockAsync(_admin, movie.Id, default);
+        var first = await _service.LockAsync(_admin, [movie.Id], default);
+        var second = await _service.LockAsync(_admin, [movie.Id], default);
         Assert.Equal(first.Value!.Code, second.Value!.Code);
         Assert.Equal(movie.Id, Assert.Single((await _service.GetLockedAsync(_admin, default)).Value!).ItemId);
     }
@@ -115,10 +115,10 @@ public sealed class ReleaseTests : IDisposable
     public async Task LockingAgain_InvalidatesTheUsedCode()
     {
         var movie = Add(TestFactories.CreateMovie("Dune"));
-        var used = (await _service.LockAsync(_admin, movie.Id, default)).Value!.Code;
+        var used = (await _service.LockAsync(_admin, [movie.Id], default)).Value!.Code;
         await _service.UnlockAsync(used, default);
 
-        var fresh = (await _service.LockAsync(_admin, movie.Id, default)).Value!.Code;
+        var fresh = (await _service.LockAsync(_admin, [movie.Id], default)).Value!.Code;
 
         Assert.NotEqual(used, fresh);
         Assert.Equal(ConnectOperationStatus.NotFound, (await _service.UnlockAsync(used, default)).Status);
@@ -145,7 +145,7 @@ public sealed class ReleaseTests : IDisposable
     public async Task ReplacedFile_StaysLockedUnderTheSameCode()
     {
         var old = Add(MovieFile("Dune.720p.mkv"));
-        var code = (await _service.LockAsync(_admin, old.Id, default)).Value!.Code;
+        var code = (await _service.LockAsync(_admin, [old.Id], default)).Value!.Code;
         _items.Remove(old);
         _service.OnItemRemoved(old);
 
@@ -203,7 +203,7 @@ public sealed class ReleaseTests : IDisposable
     {
         var movie = Add(TestFactories.CreateMovie("Dune"));
         var other = Add(TestFactories.CreateMovie("Arrival"));
-        var code = (await _service.LockAsync(_admin, movie.Id, default)).Value!.Code;
+        var code = (await _service.LockAsync(_admin, [movie.Id], default)).Value!.Code;
 
         movie.Tags = ["Wüste"]; // "Identify" replaced all tags
         Assert.NotEqual(ItemUpdateType.None, await _service.EnforceAsync(movie, default));
@@ -221,11 +221,11 @@ public sealed class ReleaseTests : IDisposable
     {
         _config.LockNewItems = true;
         using var stop = new CancellationTokenSource();
-        var hooks = new LibraryActivityHostedService(_library.Object, _desk.Object, _radar.Object, _service, NullLogger<LibraryActivityHostedService>.Instance);
+        var hooks = new LibraryActivityHostedService(_library.Object, _desk.Object, _radar.Object, _service, NullLogger<LibraryActivityHostedService>.Instance) { SettleTime = TimeSpan.Zero };
         await hooks.StartAsync(stop.Token);
 
         var movie = Add(TestFactories.CreateMovie("Dune"));
-        _library.Raise(l => l.ItemAdded += null, this, new ItemChangeEventArgs { Item = movie });
+        ScanAdds(movie);
 
         Assert.True(IsLocked(movie));
         _desk.Verify(d => d.OnItemAddedAsync(It.IsAny<BaseItem>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -233,19 +233,69 @@ public sealed class ReleaseTests : IDisposable
     }
 
     [Fact]
+    public async Task OneCode_UnlocksSeveralEpisodes()
+    {
+        var series = Add(new Series { Id = Guid.NewGuid(), Name = "Dark", Path = "/tv/Dark" });
+        var season = Add(new Season { Id = Guid.NewGuid(), SeriesId = series.Id, IndexNumber = 1, Path = "/tv/Dark/Season 1" });
+        var episodes = Enumerable.Range(1, 4).Select(n => Add(EpisodeFile(series, season, n, $"{n}.mkv"))).ToList();
+        var ownCode = (await _service.LockAsync(_admin, [episodes[1].Id], default)).Value!.Code;
+
+        // Picked in any order, one of them already locked on its own.
+        Guid[] picked = [episodes[2].Id, episodes[1].Id, episodes[0].Id];
+        var shared = (await _service.LockAsync(_admin, picked, default)).Value!;
+        Assert.Equal([episodes[0].Id, episodes[1].Id, episodes[2].Id], shared.Items.Select(i => i.ItemId));
+        Assert.Equal(episodes[0].Id, shared.ItemId);
+        Assert.Null(await _service.CountLockedAsync(ownCode, default));
+        Assert.Equal(3, await _service.CountLockedAsync(shared.Code, default));
+        Assert.Equal(shared.Code, (await _service.LockAsync(_admin, picked, default)).Value!.Code);
+        Assert.Equal(shared.Code, (await _service.LockAsync(_admin, [episodes[1].Id], default)).Value!.Code);
+        Assert.Equal(3, Assert.Single((await _service.GetLockedAsync(_admin, default)).Value!).Items.Count);
+
+        // One unknown title: nothing is locked.
+        Assert.Equal(ConnectOperationStatus.NotFound, (await _service.LockAsync(_admin, [episodes[3].Id, Guid.NewGuid()], default)).Status);
+        Assert.False(IsLocked(episodes[3]));
+
+        var result = (await _service.UnlockAsync(shared.Code, default)).Value!;
+        Assert.Equal((episodes[0].Id, 3, false, false), (result.ItemId, result.TitleCount, result.AlreadyUnlocked, result.StillHidden));
+        Assert.DoesNotContain(episodes, IsLocked);
+        _radar.Verify(r => r.OnItemAddedAsync(It.IsAny<Episode>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+        Assert.True((await _service.UnlockAsync(shared.Code, default)).Value!.AlreadyUnlocked);
+
+        // Locked again, the used code must not work a second time.
+        await _service.LockAsync(_admin, [episodes[0].Id], default);
+        await _service.UnlockAsync(shared.Code, default);
+        Assert.True(IsLocked(episodes[0]));
+    }
+
+    [Fact]
+    public async Task ASeasonAndItsEpisodeUnderOneCode_AreAnnouncedOnce()
+    {
+        var series = Add(new Series { Id = Guid.NewGuid(), Name = "Dark", Path = "/tv/Dark" });
+        var season = Add(new Season { Id = Guid.NewGuid(), SeriesId = series.Id, IndexNumber = 1, Path = "/tv/Dark/Season 1" });
+        var episode = Add(EpisodeFile(series, season, 1, "1.mkv"));
+
+        var code = (await _service.LockAsync(_admin, [episode.Id, season.Id], default)).Value!.Code;
+        var result = (await _service.UnlockAsync(code, default)).Value!;
+
+        Assert.False(result.StillHidden);
+        Assert.False(IsLocked(season) || IsLocked(episode));
+        _radar.Verify(r => r.OnItemAddedAsync(episode, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Radar_IgnoresABetterFile()
     {
         using var stop = new CancellationTokenSource();
-        var hooks = new LibraryActivityHostedService(_library.Object, _desk.Object, _radar.Object, _service, NullLogger<LibraryActivityHostedService>.Instance);
+        var hooks = new LibraryActivityHostedService(_library.Object, _desk.Object, _radar.Object, _service, NullLogger<LibraryActivityHostedService>.Instance) { SettleTime = TimeSpan.Zero };
         await hooks.StartAsync(stop.Token);
         var series = Add(new Series { Id = Guid.NewGuid(), Name = "Dark", Path = "/tv/Dark" });
         var season = Add(new Season { Id = Guid.NewGuid(), SeriesId = series.Id, IndexNumber = 1, Path = "/tv/Dark/Season 1" });
         var old = Add(EpisodeFile(series, season, 1, "a.mkv"));
         var better = Add(EpisodeFile(series, season, 1, "a.2160p.mkv"));
 
-        _library.Raise(l => l.ItemAdded += null, this, new ItemChangeEventArgs { Item = old });
+        ScanAdds(old);
         _library.Raise(l => l.ItemRemoved += null, this, new ItemChangeEventArgs { Item = old });
-        _library.Raise(l => l.ItemAdded += null, this, new ItemChangeEventArgs { Item = better });
+        ScanAdds(better);
 
         _radar.Verify(r => r.OnItemAddedAsync(old, It.IsAny<CancellationToken>()), Times.Once);
         _radar.Verify(r => r.OnItemAddedAsync(better, It.IsAny<CancellationToken>()), Times.Never);
@@ -259,30 +309,33 @@ public sealed class ReleaseTests : IDisposable
         await _radarStore.UpsertBundledEventAsync(_guest.Id, "item:1", movie.Id, movie.Id, "Neu verfügbar: Dune", "Genre", _time.GetUtcNow(), default);
         await _deskStore.AddRequestAsync(new MediaRequestRecord { Id = Guid.NewGuid(), RequesterUserId = _guest.Id, Title = "Dune", Status = "Available", FulfilledItemId = movie.Id }, default);
 
-        await _service.LockAsync(_admin, movie.Id, default);
+        await _service.LockAsync(_admin, [movie.Id], default);
 
         Assert.Empty(await _radarStore.GetFeedAsync(_guest.Id, default));
         Assert.Equal("Approved", Assert.Single(await _deskStore.GetRequestsAsync(_guest.Id, default)).Status);
     }
 
-    /// <summary>Lives here because <c>BaseItem.LibraryManager</c> is static and xUnit runs test classes in parallel.</summary>
     [Theory]
-    [InlineData(true, false, "Abonniert: Dark")]
-    [InlineData(false, true, "Deine Serie")]
-    [InlineData(false, false, null)]
-    public async Task Radar_RecognisesAnEpisodeTheScanHasJustFound(bool subscribed, bool watched, string? reason)
+    [InlineData("Series", "Dark", "Abonniert: Dark")]
+    [InlineData("Genre", "Mystery", "Genre: Mystery")]
+    [InlineData("Person", "Louis Hofmann", "Folgt: Louis Hofmann")]
+    [InlineData("Person", "Emily Watson", null)]
+    [InlineData("watched", "", "Deine Serie")]
+    [InlineData("nothing", "", null)]
+    public async Task Radar_AnnouncesOnlyWhatSomebodyFollows(string kind, string name, string? reason)
     {
-        var series = Add(new Series { Id = Guid.NewGuid(), Name = "Dark", Path = "/tv/Dark" });
-        var season = Add(new Season { Id = Guid.NewGuid(), ParentId = series.Id, IndexNumber = 1, Path = "/tv/Dark/Season 1" });
-        // Neither SeriesId nor SeriesName yet, and the title is still the file name.
-        var episode = Add(new Episode { Id = Guid.NewGuid(), ParentId = season.Id, ParentIndexNumber = 1, IndexNumber = 3, Name = "dark.s01e03.1080p", Path = $"{season.Path}/dark.s01e03.1080p.mkv" });
-        if (subscribed)
+        var series = Add(new Series { Id = Guid.NewGuid(), Name = "Dark" });
+        var episode = Add(TestFactories.CreateEpisode("Dark", series.Id, 1, 3, "dark.s01e03.1080p"));
+        episode.Path = "/tv/Dark/Season 1/dark.s01e03.1080p.mkv"; // no metadata found: the title is still the file name
+        episode.Genres = ["Mystery"];
+        if (reason is null ? name.Length > 0 : kind != "watched")
         {
-            await _radarStore.UpsertSubscriptionAsync(new RadarSubscriptionRecord { Id = Guid.NewGuid(), UserId = _guest.Id, Kind = "Series", TargetId = series.Id, TargetName = "Dark" }, default);
+            await _radarStore.UpsertSubscriptionAsync(new RadarSubscriptionRecord { Id = Guid.NewGuid(), UserId = _guest.Id, Kind = kind, TargetId = kind == "Series" ? series.Id : Guid.NewGuid(), TargetName = name }, default);
         }
 
+        _library.Setup(l => l.GetPeople(episode)).Returns([new PersonInfo { Name = "Louis Hofmann" }]);
         _library.Setup(l => l.GetItemList(It.Is<InternalItemsQuery>(q => q.IsFavorite == true))).Returns([]);
-        _library.Setup(l => l.GetItemList(It.Is<InternalItemsQuery>(q => q.IsPlayed == true && q.User == _guest && q.AncestorIds.Contains(series.Id)))).Returns(watched ? [episode] : []);
+        _library.Setup(l => l.GetItemList(It.Is<InternalItemsQuery>(q => q.IsPlayed == true && q.User == _guest && q.AncestorIds.Contains(series.Id)))).Returns(kind == "watched" ? [episode] : []);
         _library.Setup(l => l.GetItemList(It.Is<InternalItemsQuery>(q => q.IsPlayed == true && q.User == _admin))).Returns([]);
         _messages.Setup(m => m.GetPreferencesAsync(It.IsAny<User>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ConnectPreferencesDto { AutoTrackWatchedSeries = true });
         var radar = new RadarService(_users.Object, _library.Object, _radarStore, _messages.Object, new StaticConfigProvider(_config), new RecordingNotificationDispatcher(), _time);
@@ -292,6 +345,36 @@ public sealed class ReleaseTests : IDisposable
         var feed = await _radarStore.GetFeedAsync(_guest.Id, default);
         Assert.Equal(reason is null ? [] : [(series.Id, "Dark · S1E3", reason)], feed.Select(e => (e.ItemId, e.Headline, e.Reason)));
         Assert.Empty(await _radarStore.GetFeedAsync(_admin.Id, default));
+    }
+
+    [Fact]
+    public async Task NewTitles_AreAnnouncedOnceTheirMetadataIsThere()
+    {
+        using var stop = new CancellationTokenSource();
+        var hooks = new LibraryActivityHostedService(_library.Object, _desk.Object, _radar.Object, _service, NullLogger<LibraryActivityHostedService>.Instance) { SettleTime = TimeSpan.Zero };
+        await hooks.StartAsync(stop.Token);
+        var movie = Add(TestFactories.CreateMovie("Dune"));
+        void VerifyAnnounced(Times times)
+        {
+            _desk.Verify(d => d.OnItemAddedAsync(movie, It.IsAny<CancellationToken>()), times);
+            _radar.Verify(r => r.OnItemAddedAsync(movie, It.IsAny<CancellationToken>()), times);
+        }
+
+        _library.Raise(l => l.ItemAdded += null, this, new ItemChangeEventArgs { Item = movie });
+        _library.Raise(l => l.ItemUpdated += null, this, new ItemChangeEventArgs { Item = movie });
+        VerifyAnnounced(Times.Never());
+
+        movie.DateLastRefreshed = _time.GetUtcNow().UtcDateTime;
+        _library.Raise(l => l.ItemUpdated += null, this, new ItemChangeEventArgs { Item = movie });
+        _library.Raise(l => l.ItemUpdated += null, this, new ItemChangeEventArgs { Item = movie });
+        VerifyAnnounced(Times.Once());
+    }
+
+    private void ScanAdds(BaseItem item)
+    {
+        _library.Raise(l => l.ItemAdded += null, this, new ItemChangeEventArgs { Item = item });
+        item.DateLastRefreshed = _time.GetUtcNow().UtcDateTime;
+        _library.Raise(l => l.ItemUpdated += null, this, new ItemChangeEventArgs { Item = item });
     }
 
     private static bool IsLocked(BaseItem item) => item.Tags.Contains(ReleaseService.LockTag);
@@ -324,8 +407,8 @@ public sealed class ReleaseTests : IDisposable
     public async Task SelectedUsers_MayDoItWithoutBeingAdmin()
     {
         var movie = Add(TestFactories.CreateMovie("Dune"));
-        await _service.LockAsync(_admin, movie.Id, default);
-        Assert.Equal(ConnectOperationStatus.Forbidden, (await _service.LockAsync(_guest, movie.Id, default)).Status);
+        await _service.LockAsync(_admin, [movie.Id], default);
+        Assert.Equal(ConnectOperationStatus.Forbidden, (await _service.LockAsync(_guest, [movie.Id], default)).Status);
         Assert.Equal(ConnectOperationStatus.Forbidden, _service.SetLockNewItems(_guest, true).Status);
         Assert.False(_config.LockNewItems);
 
@@ -333,14 +416,14 @@ public sealed class ReleaseTests : IDisposable
         await _service.SyncUsersAsync();
         Assert.DoesNotContain(ReleaseService.LockTag, _guest.GetPreference(PreferenceKind.BlockedTags));
         Assert.Single((await _service.GetLockedAsync(_guest, default)).Value!);
-        Assert.Equal(ConnectOperationStatus.Ok, (await _service.LockAsync(_guest, movie.Id, default)).Status);
+        Assert.Equal(ConnectOperationStatus.Ok, (await _service.LockAsync(_guest, [movie.Id], default)).Status);
         Assert.Equal(ConnectOperationStatus.Ok, _service.SetLockNewItems(_guest, true).Status);
         Assert.True(_config.LockNewItems);
 
         // A library the user cannot open stays closed.
         _library.Setup(l => l.GetItemById<BaseItem>(movie.Id, _guest)).Returns((BaseItem?)null);
         Assert.Empty((await _service.GetLockedAsync(_guest, default)).Value!);
-        Assert.Equal(ConnectOperationStatus.NotFound, (await _service.LockAsync(_guest, movie.Id, default)).Status);
+        Assert.Equal(ConnectOperationStatus.NotFound, (await _service.LockAsync(_guest, [movie.Id], default)).Status);
 
         _config.ReleaseManagerUserIds = [];
         await _service.SyncUsersAsync();

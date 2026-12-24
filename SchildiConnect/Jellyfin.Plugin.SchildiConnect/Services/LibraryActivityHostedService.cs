@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Plugins;
 using Microsoft.Extensions.Hosting;
@@ -6,8 +8,8 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SchildiConnect.Services;
 
 /// <summary>
-/// Hosted service that hooks Jellyfin's native <see cref="ILibraryManager.ItemAdded"/> event
-/// to auto-fulfill matching media requests and publish bundled release radar alerts –
+/// Hosted service that hooks Jellyfin's native library events to auto-fulfill matching media requests
+/// and publish bundled release radar alerts as soon as a new title has its metadata –
 /// unless the title is locked, in which case nobody hears about it until its QR code is scanned.
 /// </summary>
 public sealed class LibraryActivityHostedService : IHostedService
@@ -17,6 +19,9 @@ public sealed class LibraryActivityHostedService : IHostedService
     private readonly IRadarService _radarService;
     private readonly ReleaseService _releases;
     private readonly ILogger<LibraryActivityHostedService> _logger;
+
+    // ponytail: in memory only – titles whose metadata is still missing when the server restarts are never announced.
+    private readonly ConcurrentDictionary<Guid, bool> _unannounced = new();
     private bool _subscribed;
 
     /// <summary>Initializes a new instance of <see cref="LibraryActivityHostedService"/>.</summary>
@@ -34,12 +39,16 @@ public sealed class LibraryActivityHostedService : IHostedService
         _logger = logger;
     }
 
+    /// <summary>Gets how long to wait after the metadata: Jellyfin reports the item first and saves its people right after.</summary>
+    internal TimeSpan SettleTime { get; init; } = TimeSpan.FromSeconds(5);
+
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         if (!_subscribed)
         {
             _libraryManager.ItemAdded += OnItemAdded;
+            _libraryManager.ItemUpdated += OnItemUpdated;
             _libraryManager.ItemRemoved += OnItemRemoved;
             if (Plugin.Instance is { } plugin)
             {
@@ -58,6 +67,7 @@ public sealed class LibraryActivityHostedService : IHostedService
         if (_subscribed)
         {
             _libraryManager.ItemAdded -= OnItemAdded;
+            _libraryManager.ItemUpdated -= OnItemUpdated;
             _libraryManager.ItemRemoved -= OnItemRemoved;
             if (Plugin.Instance is { } plugin)
             {
@@ -106,32 +116,49 @@ public sealed class LibraryActivityHostedService : IHostedService
             return;
         }
 
-        _ = ProcessAddedItemAsync(e);
+        // Only remembered: title, genres, people, and TMDB id are read after this event.
+        _unannounced[e.Item.Id] = !_releases.IsKnownTitle(e.Item);
+    }
+
+    private void OnItemUpdated(object? sender, ItemChangeEventArgs e)
+    {
+        // The first refresh saves twice; only the second time, with this date set, the metadata is there.
+        // If a provider fails, the date stays empty and the next scan tries again.
+        if (e.Item is { } item && item.DateLastRefreshed != default && _unannounced.TryRemove(item.Id, out var isNewRelease))
+        {
+            _ = AnnounceAsync(item, isNewRelease);
+        }
     }
 
     private void OnItemRemoved(object? sender, ItemChangeEventArgs e)
     {
         if (e.Item is not null)
         {
+            _unannounced.TryRemove(e.Item.Id, out _);
             _releases.OnItemRemoved(e.Item);
         }
     }
 
-    private async Task ProcessAddedItemAsync(ItemChangeEventArgs e)
+    private async Task AnnounceAsync(BaseItem item, bool isNewRelease)
     {
         try
         {
+            await Task.Delay(SettleTime).ConfigureAwait(false);
+            if (ReleaseService.IsHeldBack(item))
+            {
+                return; // locked in the meantime; unlocking announces it
+            }
+
             // A better file may fulfil a wish, but it is no new release.
-            var isNewRelease = !_releases.IsKnownTitle(e.Item);
-            await _deskService.OnItemAddedAsync(e.Item, CancellationToken.None).ConfigureAwait(false);
+            await _deskService.OnItemAddedAsync(item, CancellationToken.None).ConfigureAwait(false);
             if (isNewRelease)
             {
-                await _radarService.OnItemAddedAsync(e.Item, CancellationToken.None).ConfigureAwait(false);
+                await _radarService.OnItemAddedAsync(item, CancellationToken.None).ConfigureAwait(false);
             }
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Error processing ItemAdded event in SchildiConnect for item {ItemId}.", e.Item.Id);
+            _logger.LogWarning(ex, "SchildiConnect could not announce new item {ItemId}.", item.Id);
         }
     }
 }

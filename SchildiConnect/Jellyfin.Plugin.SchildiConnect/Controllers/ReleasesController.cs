@@ -37,14 +37,14 @@ public sealed class ReleasesController : ControllerBase
         return ControllerAuthHelper.ToActionResult(this, await _service.GetLockedAsync(user, ct).ConfigureAwait(false));
     }
 
-    /// <summary>Locks a movie, series, season, or episode and returns its code (administrators and release managers).</summary>
+    /// <summary>Locks a movie, series, season, or episode, or several of them under one code, and returns it (administrators and release managers).</summary>
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<ReleaseDto>> Lock([FromBody] LockReleaseRequest request, CancellationToken ct = default)
     {
         var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
         if (user is null) return Unauthorized();
-        return ControllerAuthHelper.ToActionResult(this, await _service.LockAsync(user, request.ItemId, ct).ConfigureAwait(false));
+        return ControllerAuthHelper.ToActionResult(this, await _service.LockAsync(user, request.ItemIds ?? [request.ItemId], ct).ConfigureAwait(false));
     }
 
     /// <summary>Turns "lock new titles" on or off (administrators and release managers).</summary>

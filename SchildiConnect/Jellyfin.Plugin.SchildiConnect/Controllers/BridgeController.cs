@@ -119,17 +119,24 @@ public sealed class BridgeController : ControllerBase
     public async Task<ContentResult> OpenUnlock([FromRoute] string code, CancellationToken ct = default)
     {
         ApplyPrivacyHeaders();
-        return await _releases.IsCodeLockedAsync(code, ct).ConfigureAwait(false) switch
+        return await _releases.CountLockedAsync(code, ct).ConfigureAwait(false) switch
         {
             null => UnknownUnlockCode(),
-            true => HtmlResult(StatusCodes.Status200OK, RenderHtml(
+            0 => Unlocked(code, "Schon freigeschaltet", AlreadyUnlocked),
+            1 => HtmlResult(StatusCodes.Status200OK, RenderHtml(
                 _messages.GetPluginInfo(null).ServerName,
                 "Neuer Titel – SchildiConnect",
                 "Hier wartet ein neuer Titel",
                 "Noch ist er für niemanden sichtbar. Mit einem Tipp schaltest du ihn für alle auf diesem Server frei.",
                 "<form method=\"post\"><button class=\"btn btn-primary\" type=\"submit\">Für alle freischalten</button></form>",
                 "SchildiConnect · Welcher Titel es ist, siehst du nach dem Freischalten.")),
-            false => Unlocked(code, "Schon freigeschaltet", "Diesen Titel hat bereits jemand freigeschaltet. Er steht allen zur Verfügung.")
+            var count => HtmlResult(StatusCodes.Status200OK, RenderHtml(
+                _messages.GetPluginInfo(null).ServerName,
+                "Neue Titel – SchildiConnect",
+                $"Hier warten {count} neue Titel",
+                "Noch sind sie für niemanden sichtbar. Mit einem Tipp schaltest du sie für alle auf diesem Server frei.",
+                "<form method=\"post\"><button class=\"btn btn-primary\" type=\"submit\">Für alle freischalten</button></form>",
+                "SchildiConnect · Welche Titel es sind, siehst du nach dem Freischalten."))
         };
     }
 
@@ -145,15 +152,22 @@ public sealed class BridgeController : ControllerBase
             return UnknownUnlockCode();
         }
 
+        var count = result.Value.TitleCount;
         if (result.Value.StillHidden)
         {
-            return Unlocked(code, "Fast geschafft", "Diese Folge ist freigeschaltet. Sichtbar wird sie, sobald auch ihre Serie oder Staffel freigeschaltet ist.");
+            return Unlocked(code, "Fast geschafft", count == 1
+                ? "Diese Folge ist freigeschaltet. Sichtbar wird sie, sobald auch ihre Serie oder Staffel freigeschaltet ist."
+                : $"{count} Titel sind freigeschaltet. Sichtbar werden sie, sobald auch ihre Serie oder Staffel freigeschaltet ist.");
         }
 
         return result.Value.AlreadyUnlocked
-            ? Unlocked(code, "Schon freigeschaltet", "Diesen Titel hat bereits jemand freigeschaltet. Er steht allen zur Verfügung.")
-            : Unlocked(code, "Freigeschaltet!", "Der Titel ist ab sofort für alle auf diesem Server sichtbar.");
+            ? Unlocked(code, "Schon freigeschaltet", AlreadyUnlocked)
+            : Unlocked(code, "Freigeschaltet!", count == 1
+                ? "Der Titel ist ab sofort für alle auf diesem Server sichtbar."
+                : $"{count} Titel sind ab sofort für alle auf diesem Server sichtbar.");
     }
+
+    private const string AlreadyUnlocked = "Diesen Code hat bereits jemand eingelöst. Was dahinter lag, steht allen zur Verfügung.";
 
     private ContentResult UnknownUnlockCode() => HtmlResult(StatusCodes.Status404NotFound, RenderHtml(
         _messages.GetPluginInfo(null).ServerName,

@@ -78,36 +78,53 @@ public sealed class ReleaseService : IDisposable
         _time = time;
     }
 
-    /// <summary>Locks a title and returns its code; locking twice returns the same code.</summary>
-    public async Task<ConnectOperationResult<ReleaseDto>> LockAsync(User user, Guid itemId, CancellationToken ct)
+    /// <summary>
+    /// Locks titles and returns their code. A single title keeps the code it already has, even one it shares;
+    /// several titles get a common one.
+    /// </summary>
+    public async Task<ConnectOperationResult<ReleaseDto>> LockAsync(User user, IReadOnlyCollection<Guid> itemIds, CancellationToken ct)
     {
         if (!ConnectHelper.MayManageReleases(user, _config.Current))
         {
             return ConnectOperationResult<ReleaseDto>.Forbidden(NotAllowed);
         }
 
-        var item = ConnectHelper.GetAccessibleItem(_library, itemId, user);
-        if (item is null)
+        var ids = itemIds.ToHashSet();
+        var items = ids.Select(id => ConnectHelper.GetAccessibleItem(_library, id, user)).OfType<BaseItem>().ToList();
+        if (items.Count == 0 || items.Count != ids.Count)
         {
             return ConnectOperationResult<ReleaseDto>.NotFound("Item not found.");
         }
 
-        if (!IsLockable(item))
+        if (!items.All(IsLockable))
         {
             return ConnectOperationResult<ReleaseDto>.BadRequest("Only movies, series, seasons, and episodes can be locked.");
         }
 
-        var record = await HoldAsync(item, ItemUpdateType.MetadataEdit, ct).ConfigureAwait(false);
+        var code = string.Empty;
+        foreach (var item in items)
+        {
+            code = (await HoldAsync(item, ItemUpdateType.MetadataEdit, ct).ConfigureAwait(false)).Code;
 
-        // Somebody may already have been told about it: take back what names the title.
-        var affected = EpisodesBelow(item).Select(e => e.Id).Append(item.Id).ToHashSet();
-        await _radarStore.RemoveItemsAsync(affected, ct).ConfigureAwait(false);
-        await _deskStore.ReopenFulfilledAsync(item.Id, _time.GetUtcNow(), ct).ConfigureAwait(false);
+            // Somebody may already have been told about it: take back what names the title.
+            var affected = EpisodesBelow(item).Select(e => e.Id).Append(item.Id).ToHashSet();
+            await _radarStore.RemoveItemsAsync(affected, ct).ConfigureAwait(false);
+            await _deskStore.ReopenFulfilledAsync(item.Id, _time.GetUtcNow(), ct).ConfigureAwait(false);
+        }
 
-        return ConnectOperationResult<ReleaseDto>.Ok(Map(record, item));
+        if (items.Count > 1)
+        {
+            code = await _store.ShareCodeAsync(ids, ConnectHelper.GenerateShortCode(CodeLength), ct).ConfigureAwait(false);
+        }
+
+        var records = await _store.GetByCodeAsync(code, ct).ConfigureAwait(false);
+        return ConnectOperationResult<ReleaseDto>.Ok(Map(records
+            .Where(r => r.UnlockedAtUtc is null)
+            .Select(r => (r, ConnectHelper.GetAccessibleItem(_library, r.ItemId, user)!))
+            .Where(r => r.Item2 is not null)));
     }
 
-    /// <summary>Lists every locked title, newest first. Release managers only get those from libraries they can open.</summary>
+    /// <summary>Lists every code with its locked titles, newest first. Release managers only get those from libraries they can open.</summary>
     public async Task<ConnectOperationResult<IReadOnlyList<ReleaseDto>>> GetLockedAsync(User user, CancellationToken ct)
     {
         if (!ConnectHelper.MayManageReleases(user, _config.Current))
@@ -117,7 +134,7 @@ public sealed class ReleaseService : IDisposable
 
         // The tag is the truth: a title whose record got lost shows up here too and gets a new code.
         var items = _library.GetItemList(new InternalItemsQuery { Tags = [LockTag], IncludeItemTypes = LockableKinds, Recursive = true });
-        var list = new List<ReleaseDto>();
+        var locked = new List<(ReleaseRecord Record, BaseItem Item)>();
         foreach (var item in items)
         {
             if (!ConnectHelper.IsAdmin(user) && ConnectHelper.GetAccessibleItem(_library, item.Id, user) is null)
@@ -127,10 +144,11 @@ public sealed class ReleaseService : IDisposable
 
             var record = await _store.FindAsync(r => r.ItemId == item.Id && r.UnlockedAtUtc is null, ct).ConfigureAwait(false)
                 ?? await HoldAsync(item, ItemUpdateType.MetadataEdit, ct).ConfigureAwait(false);
-            list.Add(Map(record, item));
+            locked.Add((record, item));
         }
 
-        return ConnectOperationResult<IReadOnlyList<ReleaseDto>>.Ok(list.OrderByDescending(r => r.LockedAtUtc).ToList());
+        return ConnectOperationResult<IReadOnlyList<ReleaseDto>>.Ok(
+            locked.GroupBy(l => l.Record.Code).Select(Map).OrderByDescending(r => r.LockedAtUtc).ToList());
     }
 
     /// <summary>Turns "lock new titles" on or off for the whole server.</summary>
@@ -146,50 +164,42 @@ public sealed class ReleaseService : IDisposable
         return ConnectOperationResult<bool>.Ok(true);
     }
 
-    /// <summary>Returns whether a code is still locked, or null when it does not exist. Never changes anything.</summary>
-    public async Task<bool?> IsCodeLockedAsync(string code, CancellationToken ct)
+    /// <summary>Returns how many titles a code would unlock, or null when it does not exist. Never changes anything.</summary>
+    public async Task<int?> CountLockedAsync(string code, CancellationToken ct)
     {
-        var record = await _store.FindAsync(r => string.Equals(r.Code, code, StringComparison.Ordinal), ct).ConfigureAwait(false);
-        return record is null ? null : record.UnlockedAtUtc is null;
+        var records = await _store.GetByCodeAsync(code, ct).ConfigureAwait(false);
+        return records.Count == 0 ? null : records.Count(r => r.UnlockedAtUtc is null);
     }
 
-    /// <summary>Unlocks the title behind a code for everybody. The code is the permission, so no user is needed.</summary>
+    /// <summary>Unlocks the titles behind a code for everybody. The code is the permission, so no user is needed.</summary>
     public async Task<ConnectOperationResult<ReleaseUnlockDto>> UnlockAsync(string code, CancellationToken ct)
     {
         var now = _time.GetUtcNow();
-        var released = new List<BaseItem>();
-        ReleaseRecord? record;
-        BaseItem? item;
+        IReadOnlyList<ReleaseRecord> records;
+        List<BaseItem> items;
+        List<BaseItem> released;
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             // Record first: were the server to stop in between, the next scan finishes the job.
-            record = await _store.UnlockAsync(code, now, ct).ConfigureAwait(false);
-            if (record is null)
+            records = await _store.UnlockAsync(code, now, ct).ConfigureAwait(false);
+            if (records.Count == 0)
             {
                 return ConnectOperationResult<ReleaseUnlockDto>.NotFound("Code not found.");
             }
 
-            item = _library.GetItemById(record.ItemId);
-            if (item is not null && SetTag(item, locked: false))
+            items = records.Select(r => _library.GetItemById(r.ItemId)).OfType<BaseItem>()
+                .OrderBy(i => i.ParentIndexNumber).ThenBy(i => i.IndexNumber).ToList();
+
+            // All tags first: a season and one of its episodes may share the code.
+            var unlocked = items.Where(i => SetTag(i, locked: false)).ToList();
+            released = unlocked.Concat(unlocked.SelectMany(EpisodesBelow).Where(e => !IsHeldBack(e))).DistinctBy(i => i.Id).ToList();
+            foreach (var entry in released)
             {
                 // "Recently added" sorts by this date; without it the title would appear far down, as of its upload.
-                item.DateCreated = now.UtcDateTime;
-                await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None).ConfigureAwait(false);
-                released.Add(item);
-
-                foreach (var episode in EpisodesBelow(item))
-                {
-                    if (IsHeldBack(episode))
-                    {
-                        continue;
-                    }
-
-                    episode.DateCreated = now.UtcDateTime;
-                    await episode.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None).ConfigureAwait(false);
-                    released.Add(episode);
-                }
+                entry.DateCreated = now.UtcDateTime;
+                await entry.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None).ConfigureAwait(false);
             }
         }
         finally
@@ -198,21 +208,18 @@ public sealed class ReleaseService : IDisposable
         }
 
         // An episode of a locked series stays hidden; whoever unlocks the series announces it.
-        var stillHidden = item is not null && IsHeldBack(item);
-        if (!stillHidden)
+        foreach (var entry in released.Where(e => !IsHeldBack(e)))
         {
-            foreach (var entry in released)
-            {
-                await _desk.OnItemAddedAsync(entry, CancellationToken.None).ConfigureAwait(false);
-                await _radar.OnItemAddedAsync(entry, CancellationToken.None).ConfigureAwait(false);
-            }
+            await _desk.OnItemAddedAsync(entry, CancellationToken.None).ConfigureAwait(false);
+            await _radar.OnItemAddedAsync(entry, CancellationToken.None).ConfigureAwait(false);
         }
 
         return ConnectOperationResult<ReleaseUnlockDto>.Ok(new ReleaseUnlockDto
         {
-            ItemId = record.ItemId,
+            ItemId = items.FirstOrDefault(i => !IsHeldBack(i))?.Id ?? records[0].ItemId,
+            TitleCount = records.Count,
             AlreadyUnlocked = released.Count == 0,
-            StillHidden = stillHidden
+            StillHidden = items.Count > 0 && items.All(IsHeldBack)
         });
     }
 
@@ -313,7 +320,7 @@ public sealed class ReleaseService : IDisposable
     private static bool IsLockable(BaseItem item) => !item.IsVirtualItem && LockableKinds.Contains(item.GetBaseItemKind());
 
     /// <summary>Whether the item or anything it belongs to is locked.</summary>
-    private static bool IsHeldBack(BaseItem item) => item switch
+    internal static bool IsHeldBack(BaseItem item) => item switch
     {
         Episode e => HasLockTag(e) || HasLockTag(e.Season) || HasLockTag(e.Series),
         Season s => HasLockTag(s) || HasLockTag(s.Series),
@@ -384,18 +391,23 @@ public sealed class ReleaseService : IDisposable
         }
     }
 
-    private ReleaseDto Map(ReleaseRecord record, BaseItem item)
+    /// <summary>Turns the locked titles of one code into what the app shows.</summary>
+    private ReleaseDto Map(IEnumerable<(ReleaseRecord Record, BaseItem Item)> locked)
     {
-        var path = $"/SchildiConnect/u/{record.Code}";
+        var entries = locked.OrderBy(l => l.Item.ParentIndexNumber).ThenBy(l => l.Item.IndexNumber).ToList();
+        var items = entries.Select(l => ConnectHelper.ToItemSummary(l.Item, l.Item.Id)).ToList();
+        var code = entries[0].Record.Code;
+        var path = $"/SchildiConnect/u/{code}";
         var publicBase = _config.Current.GetNormalizedPublicBaseUrl();
         return new ReleaseDto
         {
-            Code = record.Code,
+            Code = code,
             UnlockPath = path,
             PublicUrl = publicBase is null ? null : publicBase + path,
-            ItemId = item.Id,
-            Item = ConnectHelper.ToItemSummary(item, item.Id),
-            LockedAtUtc = record.LockedAtUtc
+            ItemId = items[0].ItemId,
+            Item = items[0],
+            Items = items,
+            LockedAtUtc = entries.Max(l => l.Record.LockedAtUtc)
         };
     }
 }
