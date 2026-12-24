@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiConnect/icon.png",
     "versions": [
       {
+        "version": "2.3.0.0",
+        "changelog": "Release v2.3.0: hold titles back until their QR code is scanned. Admins and selected users lock movies, series, seasons or single episodes (or everything new via a switch); nobody else sees them until somebody opens the code and presses the button, no login needed. Release radar: new episodes of followed, favorited or watched series are announced again (they were missing), and a replaced file no longer counts as new.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildiconnect-v2.3.0/SchildiConnect_2.3.0.0.zip",
+        "checksum": "32c299d5e2e75255bb3f15708f51a29b",
+        "timestamp": "2026-12-24T16:13:31Z"
+      },
+      {
         "version": "2.2.0.0",
         "changelog": "Release v2.2.0: users can withdraw their own media requests (DELETE /SchildiConnect/Desk/Requests/{id}); admins can remove any request. Someone else's request reads as not found.",
         "targetAbi": "12.4.0.0",
