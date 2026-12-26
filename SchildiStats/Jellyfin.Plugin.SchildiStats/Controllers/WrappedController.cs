@@ -16,13 +16,15 @@ namespace Jellyfin.Plugin.SchildiStats.Controllers;
 public sealed class WrappedController : ControllerBase
 {
     private readonly IWrappedService _service;
+    private readonly IServerYearService _serverYear;
     private readonly IAuthorizationContext _auth;
     private readonly IUserManager _users;
 
     /// <summary>Initializes a new instance of <see cref="WrappedController"/>.</summary>
-    public WrappedController(IWrappedService service, IAuthorizationContext auth, IUserManager users)
+    public WrappedController(IWrappedService service, IServerYearService serverYear, IAuthorizationContext auth, IUserManager users)
     {
         _service = service;
+        _serverYear = serverYear;
         _auth = auth;
         _users = users;
     }
@@ -54,6 +56,20 @@ public sealed class WrappedController : ControllerBase
         var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
         if (user is null) return Unauthorized();
         return ControllerAuthHelper.ToActionResult(this, await _service.GetBuddyAsync(user, year, media, ct).ConfigureAwait(false));
+    }
+
+    /// <summary>Gets the anonymous server-wide yearly recap across opted-in users; 404 with fewer than two participants.</summary>
+    [HttpGet("ServerYear")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ServerYearDto>> ServerYear(
+        [FromQuery] int? year = null,
+        [FromQuery] string? media = null,
+        CancellationToken ct = default)
+    {
+        var user = await ControllerAuthHelper.ResolveCurrentUserAsync(Request, _auth, _users).ConfigureAwait(false);
+        if (user is null) return Unauthorized();
+        return ControllerAuthHelper.ToActionResult(this, await _serverYear.GetServerYearAsync(user, year, media, ct).ConfigureAwait(false));
     }
 
     /// <summary>Gets the opt-in server leaderboard.</summary>

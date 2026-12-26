@@ -28,8 +28,24 @@ public sealed class WrappedGenreDto
     /// <summary>Gets or sets seconds watched/read in this genre.</summary>
     public long TotalSeconds { get; set; }
 
-    /// <summary>Gets or sets share percentage (0–100).</summary>
+    /// <summary>Gets or sets share percentage of filtered session time (may sum above 100 across multi-genre titles).</summary>
     public double Percentage { get; set; }
+}
+
+/// <summary>First or last notable title of a Wrapped period.</summary>
+public sealed class WrappedMomentDto
+{
+    /// <summary>Gets or sets item ID (the series ID for episodes).</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>Gets or sets display name (the series name for episodes).</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets item type (e.g. Movie, Series, Audio, Book, AudioBook).</summary>
+    public string ItemType { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets UTC date (yyyy-MM-dd).</summary>
+    public string Date { get; set; } = string.Empty;
 }
 
 /// <summary>Yearly or monthly Schildi Wrapped summary returned by <c>GET /SchildiStats/Wrapped</c>.</summary>
@@ -119,6 +135,65 @@ public sealed class WrappedReportDto
     /// <summary>Gets or sets active seconds per medium (<c>Video</c>, <c>Music</c>, <c>Books</c>), always unfiltered –
     /// lets a filtered recap point to the other ones.</summary>
     public IReadOnlyDictionary<string, long> MediaSeconds { get; set; } = new Dictionary<string, long>();
+
+    /// <summary>Gets or sets total active seconds in the previous year with the same media filter; null for monthly recaps.</summary>
+    public long? PreviousYearSeconds { get; set; }
+
+    /// <summary>Gets or sets active seconds per UTC hour of day (24 entries, 0–23 UTC).</summary>
+    public IReadOnlyList<long> HourlySeconds { get; set; } = [];
+
+    /// <summary>Gets or sets audiobook active seconds in the period (also included in <see cref="StatsBreakdownDto.AudioSeconds"/>).</summary>
+    public long AudiobookSeconds { get; set; }
+
+    /// <summary>Gets or sets the top titles defining the record binge day (strongest series and movie for video, else strongest title).</summary>
+    public IReadOnlyList<TopItemDto> BingeDayTitles { get; set; } = [];
+
+    /// <summary>Gets or sets the top titles defining the busiest month (yearly recaps only).</summary>
+    public IReadOnlyList<TopItemDto> BusiestMonthTitles { get; set; } = [];
+
+    /// <summary>Gets or sets the first notable title of the period (skipping brief previews).</summary>
+    public WrappedMomentDto? FirstTitle { get; set; }
+
+    /// <summary>Gets or sets the last notable title of the period (skipping brief previews).</summary>
+    public WrappedMomentDto? LastTitle { get; set; }
+
+    /// <summary>Gets or sets up to 40 distinct title IDs ordered by active time (series for episodes, album for songs).</summary>
+    public IReadOnlyList<Guid> WallItemIds { get; set; } = [];
+}
+
+/// <summary>Anonymous server-wide yearly recap (<c>GET /SchildiStats/ServerYear</c>).</summary>
+public sealed class ServerYearDto
+{
+    /// <summary>Gets or sets how many opted-in users were active during the year.</summary>
+    public int Participants { get; set; }
+
+    /// <summary>Gets or sets combined active seconds across all opted-in participants.</summary>
+    public long TotalSeconds { get; set; }
+
+    /// <summary>Gets or sets up to three top movies ranked by distinct viewers, then watch time.</summary>
+    public IReadOnlyList<ServerYearItemDto> TopMovies { get; set; } = [];
+
+    /// <summary>Gets or sets up to three top series ranked by distinct viewers, then watch time.</summary>
+    public IReadOnlyList<ServerYearItemDto> TopSeries { get; set; } = [];
+
+    /// <summary>Gets or sets up to three top non-video titles (albums for music, titles for books).</summary>
+    public IReadOnlyList<ServerYearItemDto> TopTitles { get; set; } = [];
+}
+
+/// <summary>A single title entry in <see cref="ServerYearDto"/> without exposing other usernames.</summary>
+public sealed class ServerYearItemDto
+{
+    /// <summary>Gets or sets item ID (series ID for episodes, album ID for music).</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>Gets or sets display name.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets item type.</summary>
+    public string ItemType { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets how many distinct opted-in users watched, listened to, or read this title.</summary>
+    public int Viewers { get; set; }
 }
 
 /// <summary>The opted-in user whose year looks most like the caller's (<c>GET /SchildiStats/Buddy</c>).</summary>
@@ -136,7 +211,7 @@ public sealed class BuddyDto
     /// <summary>Gets or sets how many titles both watched.</summary>
     public int SharedCount { get; set; }
 
-    /// <summary>Gets or sets the share of the smaller list that both watched (0–100).</summary>
+    /// <summary>Gets or sets the cosine/Ochiai overlap percentage (<c>shared / sqrt(mine * theirs)</c>, 0–100).</summary>
     public int MatchPercent { get; set; }
 
     /// <summary>Gets or sets up to three shared titles, the caller's most watched first.</summary>

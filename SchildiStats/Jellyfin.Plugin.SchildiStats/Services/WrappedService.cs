@@ -93,7 +93,7 @@ public sealed class WrappedService : IWrappedService
             return item;
         }
 
-        string? MediumOf(StatsSessionRecord s) => MediumOfSession(s, Lookup);
+        string? MediumOf(StatsSessionRecord s) => WrappedMetrics.MediumOfSession(s, Lookup);
 
         var mediaSeconds = new Dictionary<string, long>();
         foreach (var s in sessions)
@@ -101,7 +101,7 @@ public sealed class WrappedService : IWrappedService
             if (MediumOf(s) is { } m) mediaSeconds[m] = mediaSeconds.GetValueOrDefault(m) + s.ActiveSeconds;
         }
 
-        var medium = ParseMedium(media);
+        var medium = WrappedMetrics.ParseMedium(media);
         IEnumerable<(DateOnly Day, string ItemType, long Seconds)> perDay;
         if (medium is null)
         {
@@ -117,6 +117,12 @@ public sealed class WrappedService : IWrappedService
             // ist die Sitzungs-Aufbewahrung kürzer als das Jahr, fehlt der Rest – dann Tagessummen je Medium führen.
             sessions = sessions.Where(s => MediumOf(s) == medium).ToList();
             perDay = sessions.Select(s => (DateOnly.FromDateTime(s.StartedAtUtc.UtcDateTime), s.ItemType, s.ActiveSeconds));
+        }
+
+        long? previousYearSeconds = null;
+        if (!month.HasValue)
+        {
+            previousYearSeconds = await ComputePreviousYearSecondsAsync(target.Id, resolvedYear - 1, medium, Lookup, ct).ConfigureAwait(false);
         }
 
         var breakdown = new StatsBreakdownDto();
@@ -137,15 +143,9 @@ public sealed class WrappedService : IWrappedService
 
         // Peak viewing hour & chronotype
         var hourTotals = new long[24];
-        var genreTotals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         foreach (var s in sessions)
         {
             hourTotals[s.StartedAtUtc.Hour] += s.ActiveSeconds;
-            foreach (var g in s.Genres)
-            {
-                if (!string.IsNullOrWhiteSpace(g))
-                    genreTotals[g] = genreTotals.GetValueOrDefault(g) + s.ActiveSeconds;
-            }
         }
 
         var peakHour = Array.IndexOf(hourTotals, hourTotals.Max());
@@ -157,16 +157,7 @@ public sealed class WrappedService : IWrappedService
             _ => "NightOwl"
         };
 
-        var genreSum = Math.Max(1L, genreTotals.Values.Sum());
-        var topGenres = genreTotals
-            .OrderByDescending(k => k.Value)
-            .Take(5)
-            .Select(k => new WrappedGenreDto
-            {
-                Name = k.Key,
-                TotalSeconds = k.Value,
-                Percentage = Math.Round((k.Value * 100.0) / genreSum, 1)
-            }).ToList();
+        var topGenres = WrappedMetrics.ComputeTopGenres(sessions);
 
         var topItems = sessions
             .GroupBy(s => s.SeriesId ?? s.ItemId)
@@ -192,13 +183,13 @@ public sealed class WrappedService : IWrappedService
         var songs = new List<StatsSessionRecord>();
         var tracks = new Dictionary<Guid, MusicTrack>();
         var books = new List<StatsSessionRecord>();
+        var audiobookSeconds = 0L;
         foreach (var s in sessions)
         {
             if (s.ItemType == "Book") { books.Add(s); continue; }
+            if (WrappedMetrics.IsAudiobook(s, Lookup)) { books.Add(s); audiobookSeconds += s.ActiveSeconds; continue; }
             if (s.ItemType != "Audio") continue;
-            var item = Lookup(s.ItemId);
-            if (item is AudioBook) books.Add(s);
-            else if (item is MusicTrack track) { tracks[s.ItemId] = track; songs.Add(s); }
+            if (Lookup(s.ItemId) is MusicTrack track) { tracks[s.ItemId] = track; songs.Add(s); }
         }
 
         long? RunTime(Guid id) => Lookup(id)?.RunTimeTicks;
@@ -213,9 +204,9 @@ public sealed class WrappedService : IWrappedService
         var topSeries = Rank(sessions.Where(s => s.SeriesId.HasValue), s => s.SeriesId!.Value,
             g => new TopItemDto { ItemId = g.Key, Name = g.First().SeriesName ?? g.First().ItemName, ItemType = "Series", SeriesId = g.Key, SeriesName = g.First().SeriesName, Plays = StatsCategoryHelper.Plays("Series", g, RunTime) }, Taste);
         var topBooks = Rank(books, s => s.ItemId,
-            g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = lookedUp.GetValueOrDefault(g.Key) is AudioBook ? "AudioBook" : "Book" });
+            g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = WrappedMetrics.IsAudiobook(g.First(), Lookup) ? "AudioBook" : "Book" });
         string? Artist(StatsSessionRecord s) => ArtistOf(tracks[s.ItemId]);
-        Guid AlbumId(StatsSessionRecord s) => tracks[s.ItemId].AlbumEntity?.Id ?? Guid.Empty;
+        Guid AlbumId(StatsSessionRecord s) => WrappedMetrics.AlbumIdOf(tracks[s.ItemId], Lookup);
         var topSongs = Rank(songs, s => s.ItemId,
             g => new TopItemDto { ItemId = g.Key, Name = g.First().ItemName, ItemType = "Audio", Subtitle = Artist(g.First()) });
         var topAlbums = Rank(songs.Where(s => AlbumId(s) != Guid.Empty), AlbumId,
@@ -224,13 +215,23 @@ public sealed class WrappedService : IWrappedService
         var topArtists = Rank(songs.Where(s => Artist(s) is not null), s => Artist(s)!.ToUpperInvariant(),
             g => { var name = Artist(g.First())!; return new TopItemDto { ItemId = _library.GetArtist(name)?.Id ?? Guid.Empty, Name = name, ItemType = "MusicArtist" }; });
 
+        var bingeDayTitles = bingeDay.Value > 0
+            ? WrappedMetrics.ComputeHighlights(sessions.Where(s => DateOnly.FromDateTime(s.StartedAtUtc.UtcDateTime) == bingeDay.Key), medium, Lookup)
+            : [];
+        var maxMonthSeconds = monthly.Max();
+        var busiestMonthTitles = !month.HasValue && maxMonthSeconds > 0
+            ? WrappedMetrics.ComputeHighlights(sessions.Where(s => s.StartedAtUtc.UtcDateTime.Month == Array.IndexOf(monthly, maxMonthSeconds) + 1), medium, Lookup)
+            : [];
+        var (firstTitle, lastTitle) = WrappedMetrics.ComputeFirstAndLast(sessions, Lookup);
+        var wallItemIds = WrappedMetrics.ComputeWallItemIds(sessions, Lookup);
+
         var milestones = new List<string>();
         if (totalSeconds >= 3600 * 10) milestones.Add("10Hours");
         if (totalSeconds >= 3600 * 100) milestones.Add("100Hours");
         if (totalSeconds >= 3600 * 500) milestones.Add("500Hours");
         if (longestStreak >= 7) milestones.Add("Streak7");
         if (longestStreak >= 30) milestones.Add("Streak30");
-        if (breakdown.BookSeconds >= 3600 * 10) milestones.Add("Bookworm");
+        if (breakdown.BookSeconds + audiobookSeconds >= 3600 * 10) milestones.Add("Bookworm");
         if (chronotype == "NightOwl" && totalSeconds >= 3600) milestones.Add("NightOwl");
 
         return StatsOperationResult<WrappedReportDto>.Ok(new WrappedReportDto
@@ -259,23 +260,38 @@ public sealed class WrappedService : IWrappedService
             TopAlbums = topAlbums,
             TopBooks = topBooks,
             MonthlySeconds = monthly,
-            DistinctTitles = sessions.Select(s => s.ItemId).Distinct().Count(),
+            DistinctTitles = sessions.Select(s => s.SeriesId ?? s.ItemId).Distinct().Count(),
             DistinctSongs = tracks.Count,
             DistinctArtists = songs.Select(Artist).Where(a => a is not null).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
-            MediaSeconds = mediaSeconds
+            MediaSeconds = mediaSeconds,
+            PreviousYearSeconds = previousYearSeconds,
+            HourlySeconds = hourTotals,
+            AudiobookSeconds = audiobookSeconds,
+            BingeDayTitles = bingeDayTitles,
+            BusiestMonthTitles = busiestMonthTitles,
+            FirstTitle = firstTitle,
+            LastTitle = lastTitle,
+            WallItemIds = wallItemIds
         });
     }
 
-    private static string? ParseMedium(string? media) =>
-        media?.ToUpperInvariant() switch { "VIDEO" => "Video", "MUSIC" => "Music", "BOOKS" => "Books", _ => null };
-
-    private static string? MediumOfSession(StatsSessionRecord s, Func<Guid, BaseItem?> lookup) => s.ItemType switch
+    private async Task<long> ComputePreviousYearSecondsAsync(Guid userId, int previousYear, string? medium, Func<Guid, BaseItem?> lookup, CancellationToken ct)
     {
-        "Movie" or "Episode" => "Video",
-        "Book" => "Books",
-        "Audio" => lookup(s.ItemId) switch { AudioBook => "Books", MusicTrack => "Music", _ => null },
-        _ => null
-    };
+        var fromDay = new DateOnly(previousYear, 1, 1);
+        var toDay = new DateOnly(previousYear, 12, 31);
+        if (medium is null)
+        {
+            var buckets = await _store.GetDailyBucketsAsync(userId, fromDay, toDay, ct).ConfigureAwait(false);
+            return buckets
+                .Where(b => DateOnly.TryParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                .Sum(b => b.TotalSeconds);
+        }
+
+        var fromUtc = new DateTimeOffset(fromDay.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var toUtc = new DateTimeOffset(toDay.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+        var prevSessions = await _store.GetSessionsAsync(userId, fromUtc, toUtc, ct).ConfigureAwait(false);
+        return prevSessions.Where(s => WrappedMetrics.MediumOfSession(s, lookup) == medium).Sum(s => s.ActiveSeconds);
+    }
 
     /// <inheritdoc />
     public async Task<StatsOperationResult<BuddyDto>> GetBuddyAsync(User caller, int? year, string? media, CancellationToken ct)
@@ -291,7 +307,7 @@ public sealed class WrappedService : IWrappedService
         var now = _time.GetUtcNow();
         var from = new DateTimeOffset(Math.Clamp(year ?? now.Year, 2000, now.Year + 1), 1, 1, 0, 0, 0, TimeSpan.Zero);
         var sessions = await _store.GetSessionsAsync(null, from, from.AddYears(1).AddTicks(-1), ct).ConfigureAwait(false);
-        var medium = ParseMedium(media);
+        var medium = WrappedMetrics.ParseMedium(media);
         var lookedUp = new Dictionary<Guid, BaseItem?>();
         BaseItem? Lookup(Guid id)
         {
@@ -301,18 +317,20 @@ public sealed class WrappedService : IWrappedService
 
         // Titel je Nutzer (Folgen zählen zur Serie) mit Name und eigener Zeit.
         var titles = sessions
-            .Where(s => (s.UserId == caller.Id || optedIn.Contains(s.UserId)) && (medium is null || MediumOfSession(s, Lookup) == medium))
+            .Where(s => (s.UserId == caller.Id || optedIn.Contains(s.UserId)) && (medium is null || WrappedMetrics.MediumOfSession(s, Lookup) == medium))
             .GroupBy(s => s.UserId)
             .ToDictionary(g => g.Key, g => g.GroupBy(s => s.SeriesId ?? s.ItemId)
                 .ToDictionary(t => t.Key, t => (Name: t.First().SeriesName ?? t.First().ItemName, Seconds: t.Sum(x => x.ActiveSeconds))));
         if (!titles.TryGetValue(caller.Id, out var mine)) return StatsOperationResult<BuddyDto>.NotFound("No titles this year.");
 
-        // Ähnlichkeit = gemeinsame Titel geteilt durch alle Titel beider (Jaccard): Vielseher gewinnen nicht allein durch Masse.
+        // Auswahl und Prozentzahl nutzen dasselbe Maß (geteilt / sqrt(meine * deren)):
+        // weder Masse noch winzige Listen verzerren die Ähnlichkeit.
         var best = titles.Where(kv => kv.Key != caller.Id)
             .Select(kv =>
             {
                 var shared = mine.Keys.Where(kv.Value.ContainsKey).ToList();
-                return (UserId: kv.Key, Shared: shared, Theirs: kv.Value.Count, Score: (double)shared.Count / (mine.Count + kv.Value.Count - shared.Count));
+                var score = WrappedMetrics.ComputeBuddySimilarity(shared.Count, mine.Count, kv.Value.Count);
+                return (UserId: kv.Key, Shared: shared, Theirs: kv.Value.Count, Score: score);
             })
             .Where(x => x.Shared.Count >= 2)
             .OrderByDescending(x => x.Score)
@@ -327,7 +345,7 @@ public sealed class WrappedService : IWrappedService
             UserName = buddy.Username,
             PrimaryImageTag = buddy.ProfileImage is not null ? buddy.Id.ToString("N")[..8] : null,
             SharedCount = best.Shared.Count,
-            MatchPercent = (int)Math.Round(100.0 * best.Shared.Count / Math.Min(mine.Count, best.Theirs)),
+            MatchPercent = WrappedMetrics.ComputeBuddyMatchPercent(best.Shared.Count, mine.Count, best.Theirs),
             SharedTitles = best.Shared.OrderByDescending(id => mine[id].Seconds).Take(3).Select(id => mine[id].Name).ToList()
         });
     }

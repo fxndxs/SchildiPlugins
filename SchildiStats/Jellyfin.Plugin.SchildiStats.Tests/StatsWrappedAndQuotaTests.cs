@@ -285,7 +285,8 @@ public sealed class StatsWrappedAndQuotaTests
         var buddy = (await svc.GetBuddyAsync(me, 2026, "video", CancellationToken.None)).Value!;
         Assert.Equal(ana.Id, buddy.UserId);
         Assert.Equal(2, buddy.SharedCount);
-        Assert.Equal(100, buddy.MatchPercent);
+        // 2 / sqrt(3 * 2) = 81.65 % -> 82 % (nicht 100 % durch Teilen durch die kleinere Liste)
+        Assert.Equal(82, buddy.MatchPercent);
         Assert.Equal(["Dark", "Dune"], buddy.SharedTitles);
 
         // Nobody shares two titles with Ben's year → no buddy for him.

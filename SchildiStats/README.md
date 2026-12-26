@@ -3,7 +3,7 @@
 # SchildiStats
 
 [![Jellyfin](https://img.shields.io/badge/Jellyfin-12.4%2B-00A4DC?style=flat-square&logo=jellyfin&logoColor=white)](https://jellyfin.org)
-[![Version](https://img.shields.io/badge/Version-2.7.3-2EA043?style=flat-square)](../manifest.json)
+[![Version](https://img.shields.io/badge/Version-2.8.0-2EA043?style=flat-square)](../manifest.json)
 [![Route](https://img.shields.io/badge/API-%2FSchildiStats-F59E0B?style=flat-square)](#wichtige-endpunkte)
 
 Statistik-, Bildschirmzeit-, Lesezeit- und Wrapped-Plugin für Jellyfin-Server (GUID `4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60`).
@@ -33,6 +33,7 @@ Statistik-, Bildschirmzeit-, Lesezeit- und Wrapped-Plugin für Jellyfin-Server (
 | `POST` | `/SchildiStats/ReadingSession` | E-Book-Lesezeit aus `SchildiBooks` melden |
 | `GET` | `/SchildiStats/Wrapped` | Jahres- oder Monatsrückblick generieren (optional `media=video\|music\|books`) |
 | `GET` | `/SchildiStats/Buddy` | Wer im Jahr am ähnlichsten geschaut hat – nur unter Nutzern der Bestenliste, sonst 404 (optional `year`, `media`) |
+| `GET` | `/SchildiStats/ServerYear` | Anonymer Gemeinschaftsrückblick aller Nutzer der Bestenliste (ab zwei Beteiligten, sonst 404; optional `year`, `media`) |
 | `GET` | `/SchildiStats/Leaderboard` | Freiwillige Server-Bestenliste |
 | `POST` | `/SchildiStats/Import/PlaybackReporting` | Admin: Verlauf aus dem offiziellen Playback-Reporting-Plugin übernehmen (Knopf in den Plugin-Einstellungen, wiederholbar ohne Doppelzählung) |
 | `POST` | `/SchildiStats/Import/JellyfinPlayed` | Admin: älteren Verlauf aus Jellyfins Gesehen-Status schätzen (je Titel eine Sichtung, endend am Datum der letzten Wiedergabe; in Massen Abgehaktes bleibt draußen; nur vor dem ersten SchildiStats-Eintrag; ein neuer Lauf ersetzt die alte Schätzung) |
