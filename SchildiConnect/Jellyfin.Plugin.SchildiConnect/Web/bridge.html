@@ -2,51 +2,169 @@
 <html lang="de">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0b332f" />
+    <meta property="og:title" content="{{HEADING}}" />
+    <meta property="og:description" content="{{SUBTITLE}}" />
     <title>{{PAGE_TITLE}}</title>
     <style>
-        :root { color-scheme: dark; }
-        * { box-sizing: border-box; }
+        /* A cinema ticket, printed in one ink plus red, like the app's default surprise card (TicketDesign.swift).
+           Two pieces of paper: the ticket, and the stub with the buttons that tears off. */
+        @font-face { font-family: Rokkitt; font-weight: 400 800; src: url(data:font/woff2;base64,{{FONT}}) format("woff2"); }
+        :root {
+            color-scheme: only light;
+            --ground: #0b332f; --paper: #f2cc99; --ink: #0d3833; --red: #a61b14;
+            --slab: Rokkitt, Rockwell, "Roboto Slab", serif;
+            --cut: 15px;
+        }
+        * { box-sizing: border-box; margin: 0; }
         body {
-            margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", system-ui, sans-serif;
-            background: radial-gradient(circle at top, #18233a 0%, #0b0f17 65%);
-            color: #f0f4f8;
+            min-height: 100vh; min-height: 100svh; display: grid; place-items: center; overflow: clip;
+            padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+            background: var(--ground); color: var(--ink);
+            font: 400 19px/1.3 var(--slab); -webkit-text-size-adjust: 100%;
         }
-        main {
-            width: 100%; max-width: 420px; padding: 28px 24px; border-radius: 22px;
-            background: rgba(22, 29, 43, 0.92); border: 1px solid rgba(255, 255, 255, 0.12);
-            box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45); text-align: center;
+        .ticket { width: 100%; max-width: 430px; display: grid; filter: drop-shadow(0 14px 22px rgb(0 0 0 / .35)); }
+
+        /* Paper with punched corners; where the two pieces meet, the corners make the notch. */
+        .piece {
+            --hole: #0000 calc(var(--cut) - .5px), #000 var(--cut);
+            position: relative; padding: 26px 28px; background: var(--paper);
+            -webkit-mask:
+                radial-gradient(circle at 0 0, var(--hole)) 0 0, radial-gradient(circle at 100% 0, var(--hole)) 100% 0,
+                radial-gradient(circle at 0 100%, var(--hole)) 0 100%, radial-gradient(circle at 100% 100%, var(--hole)) 100% 100%;
+            mask:
+                radial-gradient(circle at 0 0, var(--hole)) 0 0, radial-gradient(circle at 100% 0, var(--hole)) 100% 0,
+                radial-gradient(circle at 0 100%, var(--hole)) 0 100%, radial-gradient(circle at 100% 100%, var(--hole)) 100% 100%;
+            -webkit-mask-size: 51% 51%; mask-size: 51% 51%;
+            -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
         }
-        .badge {
-            display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
-            background: rgba(59, 130, 246, 0.18); color: #93c5fd; margin-bottom: 14px;
+        /* The double rule, its corners following the punch. */
+        .piece::before {
+            content: ""; position: absolute; inset: 9px; border: 24px solid transparent; pointer-events: none;
+            border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%230d3833'%3E%3Cpath stroke-width='2.5' d='M16 1.5H56A15 15 0 0 0 70.5 16V56A15 15 0 0 0 56 70.5H16A15 15 0 0 0 1.5 56V16A15 15 0 0 0 16 1.5Z'/%3E%3Cpath d='M20 6.5H52A18 18 0 0 0 65.5 20V52A18 18 0 0 0 52 65.5H20A18 18 0 0 0 6.5 52V20A18 18 0 0 0 20 6.5Z'/%3E%3C/svg%3E") 24;
         }
-        h1 { margin: 0 0 10px; font-size: 22px; line-height: 1.25; }
-        p { margin: 0 0 22px; font-size: 15px; line-height: 1.5; color: #a8b5c7; }
-        form { margin: 0; }
-        .actions { display: flex; flex-direction: column; gap: 10px; }
+        .main { overflow: clip; }
+        .stub { border-top: 2px dashed var(--ink); }
+
+        .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 700; }
+        .number { color: var(--red); font-size: clamp(12px, 3.8vw, 15px); letter-spacing: .03em; overflow-wrap: anywhere; text-align: right; }
+        .word { display: block; width: 100%; margin: 4px 0 8px; font: 800 34.5px var(--slab); fill: currentColor; }
+        .band { padding: 5px 0 3px; border: solid var(--ink); border-width: 2.5px 0; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+        .stage { display: block; width: 100%; margin: 12px 0 14px; }
+        h1 { font-size: 30px; font-weight: 800; line-height: 1.02; text-wrap: balance; }
+        .main p { margin-top: 8px; text-wrap: pretty; }
+        dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin-top: 14px; }
+        .wide { display: none; } /* On a phone the button must be in sight without scrolling. */
+        dl div { border-bottom: 1px solid var(--ink); }
+        dt { font-size: 15px; }
+        dd { font-size: 21px; font-weight: 700; line-height: 1.25; }
+        .bar { display: block; width: 88%; height: 16px; margin: 5px 0; background: var(--ink); }
+
+        .actions, .actions form { display: grid; gap: 10px; }
         .btn {
-            display: block; padding: 13px 18px; border-radius: 13px; text-decoration: none;
-            width: 100%; border: 0; font: inherit; cursor: pointer;
-            font-weight: 600; font-size: 15px; transition: transform 0.12s ease, opacity 0.12s ease;
+            display: block; width: 100%; padding: 14px 16px 11px; border: 2.5px solid var(--ink); border-radius: 0; cursor: pointer;
+            font: 700 21px/1.15 var(--slab); text-align: center; text-decoration: none; color: var(--ink); background: none;
+            -webkit-tap-highlight-color: transparent; touch-action: manipulation;
         }
-        .btn:active { transform: scale(0.98); }
-        .btn-primary { background: #3b82f6; color: #ffffff; }
-        .btn-secondary { background: rgba(255, 255, 255, 0.08); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.12); }
-        footer { margin-top: 20px; font-size: 12px; color: #718096; }
+        .btn-primary { background: var(--ink); color: var(--paper); }
+        .btn:active { transform: translateY(2px); }
+        .btn:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+        @media (hover: hover) { .btn:hover { background: var(--red); border-color: var(--red); color: var(--paper); } }
+        footer:empty { display: none; }
+        footer { margin-top: 14px; font-size: 15px; line-height: 1.25; text-align: center; text-wrap: balance; }
+
+        .stamp {
+            position: absolute; left: 50%; top: 88px; padding: 9px 16px 5px; border: 4px solid var(--red); outline: 1.5px solid var(--red); outline-offset: 3px;
+            color: var(--red); background: rgb(242 204 153 / .82); font-size: clamp(22px, 7.4vw, 34px); font-weight: 800; line-height: 1; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
+            transform: translateX(-50%) rotate(-9deg);
+        }
+        .stamp:empty, .open + .stub svg { display: none; }
+
+        /* Squeezing a half of the curtain gathers its folds. */
+        .half { transform-box: fill-box; }
+        .half.r { transform-origin: 100% 0; }
+        .open .half { transform: scaleX(.24); }
+
+        @media (min-width: 860px) {
+            .ticket { max-width: 960px; grid-template-columns: 1fr 310px; }
+            .piece { padding: 38px 40px; }
+            .stub { padding-inline: 30px; border-top: 0; border-left: 2px dashed var(--ink); display: grid; align-content: space-evenly; }
+            .wide { display: block; }
+            .copy { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; align-items: start; }
+            .copy:not(:has(dl)) { grid-template-columns: 1fr; }
+            .copy dl { margin-top: 0; }
+            .stamp { font-size: 46px; top: 120px; }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .open .half { animation: part 1.3s .25s cubic-bezier(.6, 0, .2, 1) backwards; }
+            .stamp { animation: thump .28s 1.45s cubic-bezier(.3, 0, .6, 1.5) backwards; }
+            .torn .stub { animation: tear .62s cubic-bezier(.5, 0, .9, .6) forwards; transform-origin: 0 0; }
+            @keyframes part { from { transform: none; } }
+            @keyframes thump { from { opacity: 0; transform: translateX(-50%) rotate(-3deg) scale(1.9); } }
+            @keyframes tear { 25% { transform: rotate(3deg); } to { transform: translateY(110vh) rotate(16deg); } }
+        }
     </style>
 </head>
 <body>
-    <main>
-        <div class="badge">{{SERVER_NAME}}</div>
-        <h1>{{HEADING}}</h1>
-        <p>{{SUBTITLE}}</p>
-        <div class="actions">
-            {{ACTION_BUTTONS}}
+    <main class="ticket">
+        <div class="piece main {{STATE}}">
+            <div class="top"><span>Schildi</span><span class="number">{{NUMBER}}</span></div>
+            <svg class="word" viewBox="0 0 100 24" aria-hidden="true"><text y="23.2" textLength="100" lengthAdjust="spacingAndGlyphs">{{WORD}}</text></svg>
+            <div class="band">{{SERVER_NAME}}</div>
+            <svg class="stage" viewBox="0 0 320 114" aria-hidden="true">
+                <defs>
+                    <!-- One fold of the curtain, engraved: lines grow thicker towards the shadow. -->
+                    <pattern id="fold" width="20" height="8" patternUnits="userSpaceOnUse">
+                        <path stroke="#0d3833" d="M1.5 0V8" stroke-width="3" /><path stroke="#0d3833" d="M5 0V8" stroke-width="2" />
+                        <path stroke="#0d3833" d="M8.3 0V8" stroke-width="1.2" /><path stroke="#0d3833" d="M11.6 0V8" stroke-width=".6" />
+                        <path stroke="#0d3833" d="M14.8 0V8" stroke-width="1.1" /><path stroke="#0d3833" d="M17.9 0V8" stroke-width="2" />
+                    </pattern>
+                    <pattern id="shine" width="8" height="4" patternUnits="userSpaceOnUse"><path stroke="#0d3833" d="M0 2H8" stroke-width=".7" /></pattern>
+                </defs>
+                <rect x="1.5" y="1.5" width="317" height="111" fill="url(#shine)" />
+                <circle cx="160" cy="67" r="40" fill="#f2cc99" />
+                <g id="turtle" transform="translate(110.5 18.5) scale(.1)" fill="#0d3833">
+                    <path fill-rule="evenodd" d="M158 594C158 370 266 242 406 242C546 242 654 370 654 594C654 612 640 624 622 624L190 624C172 624 158 612 158 594ZM352 368L352 522C352 540 372 552 388 542L516 466C532 456 532 434 516 424L388 348C372 338 352 350 352 368Z" />
+                    <path d="M138 622L98 622C90 622 86 614 90 606C98 580 118 564 140 558C138 580 138 602 138 622ZM190 644L254 644L250 716C248 732 236 742 218 742L208 742C190 742 178 730 180 712ZM464 644L528 644L538 712C542 730 530 742 512 742L500 742C484 742 472 732 468 716ZM272 644L352 644L352 726C352 746 338 758 318 758L306 758C286 758 272 746 272 726ZM546 644L626 644L642 720C646 742 632 758 610 758L596 758C576 758 562 746 556 726Z" />
+                    <path fill-rule="evenodd" d="M674 600C674 524 680 456 704 402C722 362 758 338 804 338C860 338 902 378 902 430C902 480 862 518 808 518C780 518 764 532 756 562C748 592 738 624 712 624L694 624C682 624 674 614 674 600ZM797 406a19 19 0 1 0 38 0a19 19 0 1 0-38 0Z" />
+                </g>
+                <g class="half"><path fill="#f2cc99" d="M0 0H160V108H0Z" /><path fill="url(#fold)" d="M0 0H160V108H0Z" /></g>
+                <g class="half r"><path fill="#f2cc99" d="M160 0H320V108H160Z" /><path fill="url(#fold)" d="M160 0H320V108H160Z" /></g>
+                <path fill="#f2cc99" stroke="#0d3833" stroke-width="2" d="M0 0V18Q20 32 40 18Q60 32 80 18Q100 32 120 18Q140 32 160 18Q180 32 200 18Q220 32 240 18Q260 32 280 18Q300 32 320 18V0Z" />
+                <path fill="none" stroke="#0d3833" d="M0 12Q20 26 40 12Q60 26 80 12Q100 26 120 12Q140 26 160 12Q180 26 200 12Q220 26 240 12Q260 26 280 12Q300 26 320 12" />
+                <path fill="none" stroke="#0d3833" stroke-width="2.5" d="M1.25 1.25H318.75V112.75H1.25Z" />
+            </svg>
+            <div class="copy">
+                <div><h1>{{HEADING}}</h1><p>{{SUBTITLE}}</p></div>
+                {{FIELDS}}
+            </div>
+            <div class="stamp" aria-hidden="true">{{STAMP}}</div>
         </div>
-        <footer>{{FOOTNOTE}}</footer>
+        <div class="piece stub">
+            <svg class="wide" viewBox="118 41 84 55" aria-hidden="true"><use href="#turtle" /></svg>
+            <div class="actions">
+                {{ACTION_BUTTONS}}
+            </div>
+            <footer>{{FOOTNOTE}}</footer>
+        </div>
     </main>
+    <script>
+        // Schildi only exists for Apple devices; an iPad calls itself a Macintosh.
+        const app = document.getElementById("app");
+        if (app && !/iPhone|iPad|Macintosh/.test(navigator.userAgent)) app.remove();
+        // Tear the stub off first, then unlock.
+        const form = document.querySelector("form");
+        const ticket = document.querySelector(".ticket");
+        form?.addEventListener("submit", event => {
+            if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+            event.preventDefault();
+            if (ticket.classList.contains("torn")) return;
+            ticket.classList.add("torn");
+            setTimeout(() => form.submit(), 520);
+        });
+        addEventListener("pageshow", () => ticket.classList.remove("torn"));
+    </script>
 </body>
 </html>

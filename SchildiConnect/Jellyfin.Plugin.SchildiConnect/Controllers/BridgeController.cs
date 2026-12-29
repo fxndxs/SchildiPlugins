@@ -49,7 +49,7 @@ public sealed class BridgeController : ControllerBase
                 "Link nicht mehr verfügbar",
                 "Dieser geteilte Link ist abgelaufen, wurde widerrufen oder existiert nicht.",
                 $"<a class=\"btn btn-secondary\" href=\"{HtmlEscape($"{pathBase}/web/")}\">Zu Jellyfin Web</a>",
-                "SchildiConnect"));
+                word: "Vorbei"));
         }
 
         var encodedCode = Uri.EscapeDataString(bridge.Code);
@@ -68,9 +68,10 @@ public sealed class BridgeController : ControllerBase
             bridge.ServerName,
             $"Geteilter Inhalt – {bridge.ServerName}",
             "Geteilter Inhalt",
-            "Öffne diesen Titel direkt in Schildi Player oder im Browser in Jellyfin Web.",
+            "Jemand empfiehlt dir einen Titel. Öffne ihn in Schildi oder im Browser.",
             buttons,
-            "SchildiConnect · Titel und Hinweis werden erst nach Anmeldung geladen."));
+            "Welcher Titel es ist, siehst du nach der Anmeldung.",
+            word: "Tipp"));
     }
 
     /// <summary>Renders the HTML bridge for a movie-night voting QR code (e.g. scanned from Apple TV).</summary>
@@ -91,7 +92,7 @@ public sealed class BridgeController : ControllerBase
                 "Abstimmung nicht gefunden",
                 "Diese Filmabend-Runde existiert nicht oder wurde bereits entfernt.",
                 $"<a class=\"btn btn-secondary\" href=\"{HtmlEscape($"{pathBase}/web/")}\">Zu Jellyfin Web</a>",
-                "SchildiConnect"));
+                word: "Vorbei"));
         }
 
         var encodedCode = Uri.EscapeDataString(bridge.Code);
@@ -107,38 +108,42 @@ public sealed class BridgeController : ControllerBase
             "Filmabend-Abstimmung",
             "Öffne die Abstimmung direkt in Schildi, um für deine Favoriten zu stimmen.",
             buttons,
-            "SchildiConnect · Kandidaten werden erst nach Anmeldung in Schildi angezeigt."));
+            "Was zur Wahl steht, siehst du nach der Anmeldung.",
+            word: "Wahl"));
     }
 
     /// <summary>
     /// Renders the page behind a locked title's QR code. Never unlocks: messengers and mail scanners open links on their own
-    /// to build a preview. On Apple devices the page forwards to Schildi, which unlocks and celebrates; the button is for
-    /// everybody without the app.
+    /// to build a preview. Codes that should go straight to Schildi hold a <c>schildi://</c> address instead (the app offers
+    /// both), so this page does not forward: without the app Safari would only show an error.
     /// </summary>
     [HttpGet("u/{code}")]
     [Produces("text/html")]
     public async Task<ContentResult> OpenUnlock([FromRoute] string code, CancellationToken ct = default)
     {
         ApplyPrivacyHeaders();
-        return await _releases.CountLockedAsync(code, ct).ConfigureAwait(false) switch
+        var count = await _releases.CountLockedAsync(code, ct).ConfigureAwait(false);
+        if (count is null)
         {
-            null => UnknownUnlockCode(),
-            0 => Unlocked(code, "Schon freigeschaltet", AlreadyUnlocked),
-            1 => HtmlResult(StatusCodes.Status200OK, RenderHtml(
-                _messages.GetPluginInfo(null).ServerName,
-                "Neuer Titel – SchildiConnect",
-                "Hier wartet ein neuer Titel",
-                "Noch ist er für niemanden sichtbar. Mit einem Tipp schaltest du ihn für alle auf diesem Server frei.",
-                UnlockButtons(code),
-                "SchildiConnect · Welcher Titel es ist, siehst du nach dem Freischalten.")),
-            var count => HtmlResult(StatusCodes.Status200OK, RenderHtml(
-                _messages.GetPluginInfo(null).ServerName,
-                "Neue Titel – SchildiConnect",
-                $"Hier warten {count} neue Titel",
-                "Noch sind sie für niemanden sichtbar. Mit einem Tipp schaltest du sie für alle auf diesem Server frei.",
-                UnlockButtons(code),
-                "SchildiConnect · Welche Titel es sind, siehst du nach dem Freischalten."))
-        };
+            return UnknownUnlockCode();
+        }
+
+        if (count == 0)
+        {
+            return Unlocked(code, "Schon freigeschaltet", AlreadyUnlocked, "Entwertet");
+        }
+
+        return HtmlResult(StatusCodes.Status200OK, RenderHtml(
+            _messages.GetPluginInfo(null).ServerName,
+            "Freischalten – SchildiConnect",
+            count == 1 ? "Hier wartet ein neuer Titel" : $"Hier warten {count} neue Titel",
+            "Mit einem Tipp geht der Vorhang auf, für alle auf diesem Server.",
+            "<form method=\"post\"><button class=\"btn btn-primary\" type=\"submit\">Für alle freischalten</button></form>\n"
+                + $"<a class=\"btn btn-secondary\" id=\"app\" href=\"{HtmlEscape(UnlockAppUri(code))}\">In Schildi freischalten</a>",
+            number: code,
+            fieldsHtml: "<dl><div><dt>Titel</dt><dd><span class=\"bar\" role=\"img\" aria-label=\"noch geheim\"></span></dd></div>"
+                + $"<div><dt>Anzahl</dt><dd>{count}</dd></div>"
+                + "<div class=\"wide\"><dt>Platz</dt><dd>frei wählbar</dd></div><div class=\"wide\"><dt>Beginn</dt><dd>sofort</dd></div></dl>"));
     }
 
     /// <summary>Unlocks a title for everybody; the unguessable code is the permission, no sign-in needed.</summary>
@@ -156,14 +161,14 @@ public sealed class BridgeController : ControllerBase
         var count = result.Value.TitleCount;
         if (result.Value.StillHidden)
         {
-            return Unlocked(code, "Fast geschafft", count == 1
+            return Unlocked(code, "Fast geschafft", stamp: string.Empty, subtitle: count == 1
                 ? "Diese Folge ist freigeschaltet. Sichtbar wird sie, sobald auch ihre Serie oder Staffel freigeschaltet ist."
                 : $"{count} Titel sind freigeschaltet. Sichtbar werden sie, sobald auch ihre Serie oder Staffel freigeschaltet ist.");
         }
 
         return result.Value.AlreadyUnlocked
-            ? Unlocked(code, "Schon freigeschaltet", AlreadyUnlocked)
-            : Unlocked(code, "Freigeschaltet!", count == 1
+            ? Unlocked(code, "Schon freigeschaltet", AlreadyUnlocked, "Entwertet")
+            : Unlocked(code, "Vorhang auf!", stamp: "Freigeschaltet", subtitle: count == 1
                 ? "Der Titel ist ab sofort für alle auf diesem Server sichtbar."
                 : $"{count} Titel sind ab sofort für alle auf diesem Server sichtbar.");
     }
@@ -176,18 +181,19 @@ public sealed class BridgeController : ControllerBase
         "Code nicht gefunden",
         "Zu diesem Code gibt es keinen Titel. Vielleicht wurde er neu gesperrt und hat einen neuen QR-Code.",
         $"<a class=\"btn btn-secondary\" href=\"{HtmlEscape($"{GetPathBase()}/web/")}\">Zu Jellyfin Web</a>",
-        "SchildiConnect"));
+        word: "Nanu?"));
 
-    private ContentResult Unlocked(string code, string heading, string subtitle)
+    private ContentResult Unlocked(string code, string heading, string subtitle, string stamp)
     {
         return HtmlResult(StatusCodes.Status200OK, RenderHtml(
             _messages.GetPluginInfo(null).ServerName,
             $"{heading} – SchildiConnect",
             heading,
             subtitle,
-            $"<a class=\"btn btn-primary\" href=\"{HtmlEscape(UnlockAppUri(code))}\">In Schildi öffnen</a>\n"
+            $"<a class=\"btn btn-primary\" id=\"app\" href=\"{HtmlEscape(UnlockAppUri(code))}\">In Schildi ansehen</a>\n"
                 + $"<a class=\"btn btn-secondary\" href=\"{HtmlEscape($"{GetPathBase()}/web/")}\">Zu Jellyfin Web</a>",
-            "SchildiConnect"));
+            number: code,
+            stamp: stamp));
     }
 
     private string UnlockAppUri(string code)
@@ -196,13 +202,6 @@ public sealed class BridgeController : ControllerBase
         return $"schildi://unlock/{Uri.EscapeDataString(code)}"
             + (string.IsNullOrEmpty(serverId) ? string.Empty : $"?serverId={Uri.EscapeDataString(serverId)}");
     }
-
-    // Both parts of the URI are percent-encoded, so it can neither leave the attribute nor the script.
-    // An iPad calls itself a Macintosh.
-    private string UnlockButtons(string code) =>
-        $"<a class=\"btn btn-primary\" id=\"app\" href=\"{HtmlEscape(UnlockAppUri(code))}\">In Schildi freischalten</a>\n"
-            + "<form method=\"post\"><button class=\"btn btn-secondary\" type=\"submit\">Ohne App für alle freischalten</button></form>\n"
-            + "<script>if (/iPhone|iPad|Macintosh/.test(navigator.userAgent)) location.href = document.getElementById(\"app\").href;</script>";
 
     private void ApplyPrivacyHeaders()
     {
@@ -225,14 +224,30 @@ public sealed class BridgeController : ControllerBase
         Content = html
     };
 
-    private static string RenderHtml(string serverName, string pageTitle, string heading, string subtitle, string actionButtonsHtml, string footnote) =>
+    // word: set across the whole ticket, best at four to seven letters. stamp: red, across the ticket; the curtain opens with it.
+    private static string RenderHtml(
+        string serverName,
+        string pageTitle,
+        string heading,
+        string subtitle,
+        string actionButtonsHtml,
+        string footnote = "",
+        string word = "Einlass",
+        string number = "",
+        string fieldsHtml = "",
+        string stamp = "") =>
         HtmlTemplate.Value
-            .Replace("{{SERVER_NAME}}", HtmlEscape(serverName), StringComparison.Ordinal)
+            .Replace("{{STATE}}", stamp.Length > 0 ? "open" : string.Empty, StringComparison.Ordinal)
+            .Replace("{{WORD}}", HtmlEscape(word.ToUpperInvariant()), StringComparison.Ordinal)
+            .Replace("{{NUMBER}}", number.Length == 0 ? string.Empty : $"Nr. {HtmlEscape(number)}", StringComparison.Ordinal)
+            .Replace("{{STAMP}}", HtmlEscape(stamp), StringComparison.Ordinal)
+            .Replace("{{FIELDS}}", fieldsHtml, StringComparison.Ordinal)
             .Replace("{{PAGE_TITLE}}", HtmlEscape(pageTitle), StringComparison.Ordinal)
             .Replace("{{HEADING}}", HtmlEscape(heading), StringComparison.Ordinal)
             .Replace("{{SUBTITLE}}", HtmlEscape(subtitle), StringComparison.Ordinal)
             .Replace("{{ACTION_BUTTONS}}", actionButtonsHtml, StringComparison.Ordinal)
-            .Replace("{{FOOTNOTE}}", HtmlEscape(footnote), StringComparison.Ordinal);
+            .Replace("{{FOOTNOTE}}", HtmlEscape(footnote), StringComparison.Ordinal)
+            .Replace("{{SERVER_NAME}}", HtmlEscape(serverName), StringComparison.Ordinal);
 
     private static string HtmlEscape(string value) =>
         new StringBuilder(value.Length)
@@ -244,17 +259,17 @@ public sealed class BridgeController : ControllerBase
             .Replace("'", "&#39;")
             .ToString();
 
-    private static string LoadEmbeddedTemplate()
-    {
-        var assembly = Assembly.GetExecutingAssembly();
-        const string name = "Jellyfin.Plugin.SchildiConnect.Web.bridge.html";
-        using var stream = assembly.GetManifestResourceStream(name);
-        if (stream is null)
-        {
-            return "<!doctype html><html><body><h1>{{HEADING}}</h1><p>{{SUBTITLE}}</p>{{ACTION_BUTTONS}}</body></html>";
-        }
+    // One file with its font inside: the server may have no way to the internet, and nobody else should learn who scans.
+    private static string LoadEmbeddedTemplate() =>
+        Encoding.UTF8.GetString(LoadResource("bridge.html"))
+            .Replace("{{FONT}}", Convert.ToBase64String(LoadResource("Rokkitt.woff2")), StringComparison.Ordinal);
 
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        return reader.ReadToEnd();
+    private static byte[] LoadResource(string name)
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"Jellyfin.Plugin.SchildiConnect.Web.{name}")
+            ?? throw new InvalidOperationException($"Embedded resource {name} is missing.");
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
     }
 }

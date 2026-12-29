@@ -24,6 +24,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Configuration\configPage.html" />
     <EmbeddedResource Include="Web\bridge.html" />
+    <EmbeddedResource Include="Web\Rokkitt.woff2" />
+    <EmbeddedResource Include="Web\Rokkitt-OFL.txt" />
     <InternalsVisibleTo Include="Jellyfin.Plugin.SchildiConnect.Tests" />
   </ItemGroup>
 

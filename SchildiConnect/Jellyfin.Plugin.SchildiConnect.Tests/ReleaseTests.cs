@@ -81,11 +81,12 @@ public sealed class ReleaseTests : IDisposable
             Assert.Contains("<form method=\"post\">", preview.Content);
             Assert.Contains($"href=\"schildi://unlock/{code}", preview.Content);
             Assert.DoesNotContain("Dune", preview.Content);
+            Assert.DoesNotContain("{{", preview.Content);
         }
 
         Assert.True(IsLocked(movie));
 
-        Assert.Contains("Freigeschaltet!", (await page.Unlock(code)).Content);
+        Assert.Contains("Vorhang auf!", (await page.Unlock(code)).Content);
         Assert.False(IsLocked(movie));
         Assert.Equal(_time.GetUtcNow().UtcDateTime, movie.DateCreated);
 
