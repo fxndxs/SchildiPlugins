@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/fxndxs/SchildiPlugins/main/SchildiConnect/icon.png",
     "versions": [
       {
+        "version": "2.6.0.0",
+        "changelog": "Release v2.6.0: the pages behind QR codes have a new design, a cinema ticket. Unlocking tears off the stub, opens the curtain and stamps the ticket; shared titles and movie-night votes use the same design. Everything is part of the page, nothing is loaded from the internet. The unlock page no longer forwards to Schildi on its own, which showed an error without the app: Schildi now offers codes that open the app directly, and codes that open this page.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/fxndxs/SchildiPlugins/releases/download/schildiconnect-v2.6.0/SchildiConnect_2.6.0.0.zip",
+        "checksum": "648a62da81836e0d26a3732e4f4a5008",
+        "timestamp": "2026-12-29T17:25:30Z"
+      },
+      {
         "version": "2.5.0.0",
         "changelog": "Release v2.5.0: scanning an unlock QR code on an iPhone, iPad or Mac now opens Schildi, which unlocks the titles and celebrates them with an animation; without the app, a button on the page still does it. Opening the page alone never unlocks anything. The release radar tells admins and selected users which titles of an entry they can lock, so the app can lock them with a swipe, and unlocking from the app now names all unlocked titles.",
         "targetAbi": "12.4.0.0",
