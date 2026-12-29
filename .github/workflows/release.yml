@@ -156,6 +156,7 @@ jobs:
             mkdir -p "$STAGE_DIR"
 
             cp "$DLL_PATH" "$STAGE_DIR/"
+            cp LICENSE NOTICE "$STAGE_DIR/"
             if [[ -f "${PLUGIN_NAME}/icon.png" ]]; then
               cp "${PLUGIN_NAME}/icon.png" "$STAGE_DIR/"
             fi

@@ -9,8 +9,9 @@
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![Jellyfin 13 Ready](https://img.shields.io/badge/Jellyfin%2013-Ready-2EA043?style=for-the-badge)](#jellyfin-124--vorbereitung-auf-jellyfin-130)
 [![Plugins](https://img.shields.io/badge/Suite-4%20Plugins-F59E0B?style=for-the-badge)](#die-vier-säulen-im-überblick)
+[![Lizenz](https://img.shields.io/badge/Lizenz-GPL--3.0-A42E2B?style=for-the-badge)](LICENSE)
 
-[Installation](#-ein-link-installation-in-jellyfin) · [Die vier Säulen](#-die-vier-säulen-im-überblick) · [Datenschutz & Sicherheit](#-datenschutz--sicherheit-by-design) · [Jellyfin 12.4 & 13](#-jellyfin-124--vorbereitung-auf-jellyfin-130) · [Entwicklung](#-entwicklung--eigene-builds)
+[Installation](#-ein-link-installation-in-jellyfin) · [Die vier Säulen](#-die-vier-säulen-im-überblick) · [Datenschutz & Sicherheit](#-datenschutz--sicherheit-by-design) · [Jellyfin 12.4 & 13](#-jellyfin-124--vorbereitung-auf-jellyfin-130) · [Entwicklung](#-entwicklung--eigene-builds) · [Lizenz](#-lizenz)
 
 </div>
 
@@ -130,3 +131,11 @@ Neue Versionen werden über GitHub Actions ([`.github/workflows/release.yml`](.g
 | **SchildiSocial** | `8f3c6a1b-4d2e-4f91-a7b5-3e1c9d8f4a20` | `schildisocial-vX.Y.Z` |
 | **SchildiStats** | `4b9e2d7c-6a1f-4c83-9e24-7d5a8b1c3f60` | `schildistats-vX.Y.Z` |
 | **SchildiLibrary** | `7e2d9c4a-5b81-4f32-9a6e-1c4f8d2b6e90` | `schildilibrary-vX.Y.Z` |
+
+---
+
+## 📄 Lizenz
+
+Alle vier Plugins stehen unter der [GNU General Public License, Version 3](LICENSE) – auch alle Versionen, die hier vor dieser Datei erschienen sind. Du darfst sie nutzen, verändern und weitergeben. Gibst du eine veränderte Fassung weiter, gehört ihr Quellcode unter derselben Lizenz dazu.
+
+Den Namen „Schildi“ und das Schildkröten-Logo darfst du nicht als eigenes Kennzeichen verwenden: Eine eigene Fassung braucht einen eigenen Namen und ein eigenes Logo. Die genauen Zusatzbedingungen und die Lizenz der mitgelieferten Schrift stehen in [`NOTICE`](NOTICE).

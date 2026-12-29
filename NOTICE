@@ -1,0 +1,34 @@
+SchildiPlugins
+Copyright (C) 2026 Fxndxs (https://fxndxs.de)
+Source code: https://github.com/fxndxs/SchildiPlugins
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3, as published by the
+Free Software Foundation. The full text is in the file LICENSE.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+This covers all plugins in this repository (SchildiConnect, SchildiSocial,
+SchildiStats, SchildiLibrary) and every version published here before this file
+was added, including the releases that came without a license.
+
+
+Additional terms under section 7 of the GNU General Public License, version 3
+
+- Section 7(c): Modified versions must be marked in a reasonable way as
+  different from the original version. Do not misrepresent their origin.
+- Section 7(e): No rights are granted under trademark law to use the name
+  "Schildi" or the Schildi turtle logo. Give your own version its own name and
+  logo. Saying where it comes from ("based on SchildiConnect") is fine.
+
+
+Third-party material
+
+- Rokkitt (subset), the font of the SchildiConnect web pages.
+  Copyright 2016 The Rokkit Project Authors
+  (https://github.com/googlefonts/RokkittFont)
+  SIL Open Font License, version 1.1. The full text is in
+  SchildiConnect/Jellyfin.Plugin.SchildiConnect/Web/Rokkitt-OFL.txt and inside
+  Jellyfin.Plugin.SchildiConnect.dll.

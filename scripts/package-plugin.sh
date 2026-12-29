@@ -37,12 +37,13 @@ package_one() {
         -p:Version="$VERSION" \
         -p:AssemblyVersion="$VERSION" \
         -p:FileVersion="$VERSION" \
-        "${EXTRA_BUILD_ARGS[@]}"
+        ${EXTRA_BUILD_ARGS[@]+"${EXTRA_BUILD_ARGS[@]}"}
 
     rm -rf "$PLUGIN_DIR" "$ZIP_FILE"
     mkdir -p "$PLUGIN_DIR"
 
     cp "$PLUGIN_ROOT/Jellyfin.Plugin.${PLUGIN_NAME}/bin/Release/${FRAMEWORK}/Jellyfin.Plugin.${PLUGIN_NAME}.dll" "$PLUGIN_DIR/"
+    cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/NOTICE" "$PLUGIN_DIR/"
     if [[ -f "$PLUGIN_ROOT/icon.png" ]]; then
         cp "$PLUGIN_ROOT/icon.png" "$PLUGIN_DIR/"
     fi
